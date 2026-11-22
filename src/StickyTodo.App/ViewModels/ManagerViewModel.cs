@@ -162,7 +162,7 @@ public partial class ManagerViewModel : ObservableObject
         Loc.T(_entitlement.Tier == PlanTier.Lifetime ? "entitlement.lifetime" : "entitlement.free");
 
     public string FooterHint =>
-        Loc.F("manager.footerHint", HotKeyService.NewTodoHotKey);
+        Loc.F("manager.footerHint", _settings.HotKeyNewTodo);
 
     [ObservableProperty]
     private string? _errorText;

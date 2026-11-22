@@ -635,13 +635,19 @@ public partial class App : System.Windows.Application
             onRecordGif: gifs.ToggleRecording,
             onStopRecord: gifs.StopRecording);
 
+        var settings = _host.Services.GetRequiredService<AppSettingsService>();
         Log.Information(
             "全局快捷键已注册 {Count}/7：{New} 新建待办 / {Toggle} 显示隐藏 / {Lock} 锁定当前看板 / {Snip} 截图 / "
             + "{Pin} 再贴一张 / {RecordGif} 录 GIF（开始/停止）/ {StopRecord} 立即停止录制",
             registered,
-            HotKeyService.NewTodoHotKey, HotKeyService.ToggleBoardsHotKey, HotKeyService.LockActiveHotKey,
-            HotKeyService.SnipHotKey, HotKeyService.PinAgainHotKey,
-            HotKeyService.RecordGifHotKey, HotKeyService.StopRecordHotKey);
+            settings.HotKeyNewTodo, settings.HotKeyToggleBoards, settings.HotKeyLockActive,
+            settings.HotKeySnip, settings.HotKeyPinAgain,
+            settings.HotKeyRecordGif, settings.HotKeyStopRecord);
+
+        foreach (var failure in hotKeys.FailedActions)
+        {
+            Log.Warning("[hotkey] {Failure}", failure);
+        }
     }
 
 #if DEBUG

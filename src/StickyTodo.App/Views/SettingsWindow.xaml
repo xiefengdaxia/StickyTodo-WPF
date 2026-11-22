@@ -1,4 +1,4 @@
-﻿<Window x:Class="StickyTodo.App.Views.SettingsWindow"
+<Window x:Class="StickyTodo.App.Views.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{Binding Converter={StaticResource Loc}, ConverterParameter=settings.title}"
@@ -12,6 +12,7 @@
         WindowStartupLocation="CenterScreen"
         FontFamily="Microsoft YaHei UI"
         UseLayoutRounding="True"
+        PreviewKeyDown="OnShortcutPreviewKeyDown"
         TextOptions.TextFormattingMode="Display">
 
     <Border x:Name="Shell"
@@ -439,46 +440,74 @@
 
                     <Border Style="{StaticResource Card}" Margin="0,0,0,14">
                         <StackPanel>
+                            <TextBlock Text="{Binding Converter={StaticResource Loc}, ConverterParameter=settings.scHint}"
+                                       FontSize="11" Opacity=".65" TextWrapping="Wrap" Margin="0,0,0,10" />
                             <Grid Margin="0,0,0,9">
-                                <TextBlock Text="{Binding Converter={StaticResource Loc}, ConverterParameter=settings.scNewTodo}" FontSize="12.5" Foreground="{DynamicResource Brush.Ink}" />
-                                <Border HorizontalAlignment="Right" Background="{DynamicResource Brush.AccentSoft}"
-                                        CornerRadius="6" Padding="8,2">
-                                    <TextBlock Text="{Binding ShortcutNewTodo}" FontSize="11"
-                                               Foreground="{DynamicResource Brush.Accent}" />
-                                </Border>
-                            </Grid>
-                            <Grid Margin="0,0,0,9">
-                                <TextBlock Text="{Binding Converter={StaticResource Loc}, ConverterParameter=settings.scToggle}" FontSize="12.5" Foreground="{DynamicResource Brush.Ink}" />
-                                <Border HorizontalAlignment="Right" Background="{DynamicResource Brush.AccentSoft}"
-                                        CornerRadius="6" Padding="8,2">
-                                    <TextBlock Text="{Binding ShortcutToggleBoards}" FontSize="11"
-                                               Foreground="{DynamicResource Brush.Accent}" />
-                                </Border>
+                                <TextBlock Text="{Binding Converter={StaticResource Loc}, ConverterParameter=settings.scNewTodo}" FontSize="12.5" Foreground="{DynamicResource Brush.Ink}" VerticalAlignment="Center" />
+                                <Button Content="{Binding ShortcutNewTodo}" Tag="newTodo" Click="Shortcut_Click"
+                                        HorizontalAlignment="Right" MinWidth="82" Padding="8,3" FontSize="11"
+                                        Background="{DynamicResource Brush.AccentSoft}" Foreground="{DynamicResource Brush.Accent}"
+                                        BorderThickness="0" Cursor="Hand" />
                             </Grid>
                             <Grid Margin="0,0,0,9">
-                                <TextBlock Text="{Binding Converter={StaticResource Loc}, ConverterParameter=settings.scLock}" FontSize="12.5" Foreground="{DynamicResource Brush.Ink}" />
-                                <Border HorizontalAlignment="Right" Background="{DynamicResource Brush.AccentSoft}"
-                                        CornerRadius="6" Padding="8,2">
-                                    <TextBlock Text="{Binding ShortcutLockActive}" FontSize="11"
-                                               Foreground="{DynamicResource Brush.Accent}" />
-                                </Border>
+                                <TextBlock Text="{Binding Converter={StaticResource Loc}, ConverterParameter=settings.scToggle}" FontSize="12.5" Foreground="{DynamicResource Brush.Ink}" VerticalAlignment="Center" />
+                                <Button Content="{Binding ShortcutToggleBoards}" Tag="toggleBoards" Click="Shortcut_Click"
+                                        HorizontalAlignment="Right" MinWidth="82" Padding="8,3" FontSize="11"
+                                        Background="{DynamicResource Brush.AccentSoft}" Foreground="{DynamicResource Brush.Accent}"
+                                        BorderThickness="0" Cursor="Hand" />
                             </Grid>
                             <Grid Margin="0,0,0,9">
-                                <TextBlock Text="{Binding Converter={StaticResource Loc}, ConverterParameter=settings.scSnip}" FontSize="12.5" Foreground="{DynamicResource Brush.Ink}" />
-                                <Border HorizontalAlignment="Right" Background="{DynamicResource Brush.AccentSoft}"
-                                        CornerRadius="6" Padding="8,2">
-                                    <TextBlock Text="{Binding ShortcutSnip}" FontSize="11"
-                                               Foreground="{DynamicResource Brush.Accent}" />
-                                </Border>
+                                <TextBlock Text="{Binding Converter={StaticResource Loc}, ConverterParameter=settings.scLock}" FontSize="12.5" Foreground="{DynamicResource Brush.Ink}" VerticalAlignment="Center" />
+                                <Button Content="{Binding ShortcutLockActive}" Tag="lockActive" Click="Shortcut_Click"
+                                        HorizontalAlignment="Right" MinWidth="82" Padding="8,3" FontSize="11"
+                                        Background="{DynamicResource Brush.AccentSoft}" Foreground="{DynamicResource Brush.Accent}"
+                                        BorderThickness="0" Cursor="Hand" />
                             </Grid>
-                            <Grid>
-                                <TextBlock Text="{Binding Converter={StaticResource Loc}, ConverterParameter=settings.scPinAgain}" FontSize="12.5" Foreground="{DynamicResource Brush.Ink}" />
-                                <Border HorizontalAlignment="Right" Background="{DynamicResource Brush.AccentSoft}"
-                                        CornerRadius="6" Padding="8,2">
-                                    <TextBlock Text="{Binding ShortcutPinAgain}" FontSize="11"
-                                               Foreground="{DynamicResource Brush.Accent}" />
-                                </Border>
+                            <Grid Margin="0,0,0,9">
+                                <TextBlock Text="{Binding Converter={StaticResource Loc}, ConverterParameter=settings.scSnip}" FontSize="12.5" Foreground="{DynamicResource Brush.Ink}" VerticalAlignment="Center" />
+                                <Button Content="{Binding ShortcutSnip}" Tag="snip" Click="Shortcut_Click"
+                                        HorizontalAlignment="Right" MinWidth="82" Padding="8,3" FontSize="11"
+                                        Background="{DynamicResource Brush.AccentSoft}" Foreground="{DynamicResource Brush.Accent}"
+                                        BorderThickness="0" Cursor="Hand" />
                             </Grid>
+                            <Grid Margin="0,0,0,9">
+                                <TextBlock Text="{Binding Converter={StaticResource Loc}, ConverterParameter=settings.scRecordGif}" FontSize="12.5" Foreground="{DynamicResource Brush.Ink}" VerticalAlignment="Center" />
+                                <Button Content="{Binding ShortcutRecordGif}" Tag="recordGif" Click="Shortcut_Click"
+                                        HorizontalAlignment="Right" MinWidth="82" Padding="8,3" FontSize="11"
+                                        Background="{DynamicResource Brush.AccentSoft}" Foreground="{DynamicResource Brush.Accent}"
+                                        BorderThickness="0" Cursor="Hand" />
+                            </Grid>
+                            <Grid Margin="0,0,0,9">
+                                <TextBlock Text="{Binding Converter={StaticResource Loc}, ConverterParameter=settings.scStopRecord}" FontSize="12.5" Foreground="{DynamicResource Brush.Ink}" VerticalAlignment="Center" />
+                                <Button Content="{Binding ShortcutStopRecord}" Tag="stopRecord" Click="Shortcut_Click"
+                                        HorizontalAlignment="Right" MinWidth="82" Padding="8,3" FontSize="11"
+                                        Background="{DynamicResource Brush.AccentSoft}" Foreground="{DynamicResource Brush.Accent}"
+                                        BorderThickness="0" Cursor="Hand" />
+                            </Grid>
+                            <Grid Margin="0,0,0,9">
+                                <TextBlock Text="{Binding Converter={StaticResource Loc}, ConverterParameter=settings.scPinAgain}" FontSize="12.5" Foreground="{DynamicResource Brush.Ink}" VerticalAlignment="Center" />
+                                <Button Content="{Binding ShortcutPinAgain}" Tag="pinAgain" Click="Shortcut_Click"
+                                        HorizontalAlignment="Right" MinWidth="82" Padding="8,3" FontSize="11"
+                                        Background="{DynamicResource Brush.AccentSoft}" Foreground="{DynamicResource Brush.Accent}"
+                                        BorderThickness="0" Cursor="Hand" />
+                            </Grid>
+                            <TextBlock Text="{Binding ShortcutError}" TextWrapping="Wrap" FontSize="11" Foreground="#C0392B" Margin="0,2,0,0">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ShortcutError}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding ShortcutError}" Value="">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <Button Content="{Binding Converter={StaticResource Loc}, ConverterParameter=settings.scReset}"
+                                    Style="{StaticResource Button.Link}" HorizontalAlignment="Left" Margin="0,6,0,0"
+                                    Click="ShortcutReset_Click" />
                         </StackPanel>
                     </Border>
 
@@ -526,3 +555,4 @@
         </Grid>
     </Border>
 </Window>
+

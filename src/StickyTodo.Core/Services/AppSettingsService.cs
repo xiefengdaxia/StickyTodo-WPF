@@ -85,6 +85,74 @@ public sealed class AppSettingsService
     /// <summary>番茄钟计数对应的日期（用来跨天清零）。</summary>
     public const string PomodoroCountDateKey = "pomodoro.countDate";
 
+    // ---------------- 全局快捷键 ----------------
+
+    public const string HotKeyNewTodoKey = "hotkey.newTodo";
+
+    public const string HotKeyToggleBoardsKey = "hotkey.toggleBoards";
+
+    public const string HotKeyLockActiveKey = "hotkey.lockActive";
+
+    public const string HotKeySnipKey = "hotkey.snip";
+
+    public const string HotKeyPinAgainKey = "hotkey.pinAgain";
+
+    public const string HotKeyRecordGifKey = "hotkey.recordGif";
+
+    public const string HotKeyStopRecordKey = "hotkey.stopRecord";
+
+    /// <summary>新建待办（默认 Ctrl+Alt+N）。</summary>
+    public string HotKeyNewTodo
+    {
+        get => ReadHotKey(HotKeyNewTodoKey, HotKeyGesture.Defaults.NewTodo);
+        set => SetSetting(HotKeyNewTodoKey, HotKeyGesture.Normalize(value, HotKeyGesture.Defaults.NewTodo));
+    }
+
+    /// <summary>显示/隐藏看板（默认 Ctrl+Alt+H）。</summary>
+    public string HotKeyToggleBoards
+    {
+        get => ReadHotKey(HotKeyToggleBoardsKey, HotKeyGesture.Defaults.ToggleBoards);
+        set => SetSetting(HotKeyToggleBoardsKey, HotKeyGesture.Normalize(value, HotKeyGesture.Defaults.ToggleBoards));
+    }
+
+    /// <summary>锁定当前看板（默认 Ctrl+Alt+L）。</summary>
+    public string HotKeyLockActive
+    {
+        get => ReadHotKey(HotKeyLockActiveKey, HotKeyGesture.Defaults.LockActive);
+        set => SetSetting(HotKeyLockActiveKey, HotKeyGesture.Normalize(value, HotKeyGesture.Defaults.LockActive));
+    }
+
+    /// <summary>截图（默认 F1）。</summary>
+    public string HotKeySnip
+    {
+        get => ReadHotKey(HotKeySnipKey, HotKeyGesture.Defaults.Snip);
+        set => SetSetting(HotKeySnipKey, HotKeyGesture.Normalize(value, HotKeyGesture.Defaults.Snip));
+    }
+
+    /// <summary>再贴一张（默认 F3）。</summary>
+    public string HotKeyPinAgain
+    {
+        get => ReadHotKey(HotKeyPinAgainKey, HotKeyGesture.Defaults.PinAgain);
+        set => SetSetting(HotKeyPinAgainKey, HotKeyGesture.Normalize(value, HotKeyGesture.Defaults.PinAgain));
+    }
+
+    /// <summary>开始/停止录 GIF（默认 F2）。</summary>
+    public string HotKeyRecordGif
+    {
+        get => ReadHotKey(HotKeyRecordGifKey, HotKeyGesture.Defaults.RecordGif);
+        set => SetSetting(HotKeyRecordGifKey, HotKeyGesture.Normalize(value, HotKeyGesture.Defaults.RecordGif));
+    }
+
+    /// <summary>立即停止录制（默认 F4）。</summary>
+    public string HotKeyStopRecord
+    {
+        get => ReadHotKey(HotKeyStopRecordKey, HotKeyGesture.Defaults.StopRecord);
+        set => SetSetting(HotKeyStopRecordKey, HotKeyGesture.Normalize(value, HotKeyGesture.Defaults.StopRecord));
+    }
+
+    private string ReadHotKey(string key, string fallback) =>
+        HotKeyGesture.Normalize(GetString(key, null), fallback);
+
     // ---------------- GIF 录屏 ----------------
 
     /// <summary>GIF 清晰度：low / medium / high。帧率、分辨率、色数一起决定文件大小。</summary>

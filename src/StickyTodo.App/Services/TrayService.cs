@@ -44,6 +44,10 @@ public sealed class TrayService : IDisposable
         _eyeGamma = eyeGamma;
     }
 
+    /// <summary>托盘菜单里的快捷键提示：跟着设置走，改完立即反映。</summary>
+    private string Shortcut(string action) =>
+        _services.GetRequiredService<HotKeyService>().TextOf(action);
+
     /// <summary>打开番茄时钟（已经开着就激活）。</summary>
     public void ShowPomodoro()
     {
@@ -391,7 +395,7 @@ public sealed class TrayService : IDisposable
 
         var snip = new WinForms.ToolStripMenuItem(Loc.T("tray.snip"))
         {
-            ShortcutKeyDisplayString = HotKeyService.SnipHotKey,
+            ShortcutKeyDisplayString = Shortcut("snip"),
             ShowShortcutKeys = true,
         };
         snip.Click += (_, _) => System.Windows.Application.Current?.Dispatcher.Invoke(() =>
@@ -403,7 +407,7 @@ public sealed class TrayService : IDisposable
 
         var pinAgain = new WinForms.ToolStripMenuItem(Loc.T("tray.pinAgain"))
         {
-            ShortcutKeyDisplayString = HotKeyService.PinAgainHotKey,
+            ShortcutKeyDisplayString = Shortcut("pinAgain"),
             ShowShortcutKeys = true,
         };
         pinAgain.Click += (_, _) => System.Windows.Application.Current?.Dispatcher.Invoke(() =>
@@ -434,7 +438,7 @@ public sealed class TrayService : IDisposable
 
         var recordGif = new WinForms.ToolStripMenuItem(Loc.T("gif.record"))
         {
-            ShortcutKeyDisplayString = HotKeyService.RecordGifHotKey,
+            ShortcutKeyDisplayString = Shortcut("recordGif"),
             ShowShortcutKeys = true,
         };
 
@@ -467,7 +471,7 @@ public sealed class TrayService : IDisposable
 
         var stopGif = new WinForms.ToolStripMenuItem(Loc.T("gif.stop"))
         {
-            ShortcutKeyDisplayString = HotKeyService.StopRecordHotKey,
+            ShortcutKeyDisplayString = Shortcut("stopRecord"),
             ShowShortcutKeys = true,
         };
         stopGif.Click += (_, _) => System.Windows.Application.Current?.Dispatcher.Invoke(() =>
@@ -485,7 +489,7 @@ public sealed class TrayService : IDisposable
         // 快捷键走 ShortcutKeyDisplayString：菜单会自动右对齐，不会挤在标题后面
         var toggleAll = new WinForms.ToolStripMenuItem(Loc.T("tray.toggleAll"))
         {
-            ShortcutKeyDisplayString = HotKeyService.ToggleBoardsHotKey,
+            ShortcutKeyDisplayString = Shortcut("toggleBoards"),
             ShowShortcutKeys = true,
         };
         toggleAll.Click += (_, _) => _windows.ToggleBoardsVisibility();
@@ -678,3 +682,4 @@ public sealed class TrayService : IDisposable
         _menu = null;
     }
 }
+
