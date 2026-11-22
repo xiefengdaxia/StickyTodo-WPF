@@ -60,10 +60,22 @@ public partial class PinWindow : Window
             // 贴图自己的透明度（没单独设过就跟随全局）
             Opacity = App.Settings?.GetWindowOpacity("pin") ?? 1.0;
 
+            var area = ScreenHelper.GetWorkArea(this);
+
+            // 长截图会非常高：1:1 直接贴出来会超出屏幕，先缩到工作区以内（滚轮还能放大回去）
+            var fit = Math.Min(1, Math.Min(
+                area.Width * 0.92 / Math.Max(1, _baseWidth),
+                area.Height * 0.92 / Math.Max(1, _baseHeight)));
+            if (fit < 0.999)
+            {
+                _zoom = fit;
+                Width = _baseWidth * fit;
+                Height = _baseHeight * fit;
+            }
+
             if (topLeft is null)
             {
                 // 没有指定位置：摆在鼠标所在屏幕的中间偏上
-                var area = ScreenHelper.GetWorkArea(this);
                 Left = area.Left + (area.Width - Width) / 2;
                 Top = area.Top + (area.Height - Height) / 3;
             }

@@ -1,0 +1,64 @@
+<Window x:Class="StickyTodo.App.Views.LongShotBarWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="长截图"
+        Width="392" Height="66"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Topmost="True"
+        WindowStartupLocation="Manual"
+        FontFamily="Microsoft YaHei UI"
+        UseLayoutRounding="True">
+    <Window.Resources>
+        <Style x:Key="BarButton" TargetType="Button">
+            <Setter Property="Foreground" Value="#E8FFFFFF" />
+            <Setter Property="Background" Value="#26FFFFFF" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Padding" Value="10,4" />
+            <Setter Property="Margin" Value="6,0,0,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Root" Property="Background" Value="#44FFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="BarPrimary" TargetType="Button" BasedOn="{StaticResource BarButton}">
+            <Setter Property="Background" Value="#FF3FA9F5" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </Window.Resources>
+
+    <Border Background="#F0202124" CornerRadius="10" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="12,9">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="滚动页面继续截取" Foreground="#F0FFFFFF" FontSize="12.5" FontWeight="SemiBold" />
+                <TextBlock x:Name="Status" Text="正在等待滚动…" Foreground="#B0FFFFFF" FontSize="11" Margin="0,2,0,0" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="完成" Click="Done_Click" Style="{StaticResource BarPrimary}" ToolTip="停止并生成长图（Enter）" />
+                <Button Content="取消" Click="Cancel_Click" Style="{StaticResource BarButton}" ToolTip="放弃这次长截图（Esc）" />
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>

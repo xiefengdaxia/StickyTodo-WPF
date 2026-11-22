@@ -42,13 +42,21 @@ public partial class SnipOverlayWindow : Window
     private Rect _selection;
     private bool _hasSelection;
 
-    // 双击＝直接截图：记住进入「重新框选」之前的选区，第二下点下去直接出图
-    private Rect _selectionBeforeReframe;
-    private bool _hadSelectionBeforeReframe;
-
-    // 选区拖拽
+    // 选区拖拽（重新框选）
     private bool _dragging;
     private Point _dragOrigin;
+
+    // 选区平移 / 拖角缩放（和微信截图一样）
+    private bool _moving;
+    private Point _moveOrigin;
+    private Rect _moveStart;
+
+    private bool _resizing;
+    private string _resizeCorner = string.Empty;
+    private Rect _resizeStart;
+
+    /// <summary>选区最小尺寸（DIP）。</summary>
+    private const double MinSelectionSize = 8;
 
     // 当前笔画
     private Shape? _currentShape;
@@ -333,18 +341,15 @@ public partial class SnipOverlayWindow : Window
             return;
         }
 
-        // 双击的第二下：恢复进入框选前的选区，直接截图收工
-        if (e.ClickCount >= 2 && _hadSelectionBeforeReframe && _tool == Tool.Select)
+        // 选区里按下去：整块平移（微信截图的做法）；拖四角改大小由 Handle_Down 处理
+        if (_hasSelection && _tool == Tool.Select && _selection.Contains(point))
         {
-            _selection = _selectionBeforeReframe;
-            _hasSelection = true;
-            CopyOnly();
+            _moving = true;
+            _moveOrigin = point;
+            _moveStart = _selection;
+            HideToolbarWhileAdjusting();
             return;
         }
-
-        // 记住框选前的选区（双击的第二下要用）
-        _hadSelectionBeforeReframe = _hasSelection;
-        _selectionBeforeReframe = _selection;
 
         // 重新框选
         _dragging = true;
@@ -354,6 +359,7 @@ public partial class SnipOverlayWindow : Window
         Toolbar.Visibility = Visibility.Collapsed;
         SizeBadge.Visibility = Visibility.Collapsed;
         SelectionBorder.Visibility = Visibility.Collapsed;
+        HandleLayer.Visibility = Visibility.Collapsed;
         ShowFullDim();
         Hint.Visibility = Visibility.Collapsed;
     }
@@ -370,9 +376,31 @@ public partial class SnipOverlayWindow : Window
             return;
         }
 
+        if (_resizing)
+        {
+            ApplyResize(point);
+            return;
+        }
+
+        if (_moving)
+        {
+            var dx = point.X - _moveOrigin.X;
+            var dy = point.Y - _moveOrigin.Y;
+            var moved = MoveIntoBounds(new Rect(_moveStart.X + dx, _moveStart.Y + dy,
+                _moveStart.Width, _moveStart.Height));
+            _selection = moved;
+            ApplySelectionVisual(moved, showHandles: true);
+            return;
+        }
+
         if (_drawing)
         {
             ContinueDrawing(point);
+        }
+        else if (_hasSelection && _tool == Tool.Select)
+        {
+            // 选区里显示「可拖动」光标
+            Cursor = _selection.Contains(point) ? Cursors.SizeAll : Cursors.Cross;
         }
     }
 
@@ -382,22 +410,37 @@ public partial class SnipOverlayWindow : Window
         {
             _dragging = false;
 
-            if (_selection.Width < 8 || _selection.Height < 8)
+            if (_selection.Width < MinSelectionSize || _selection.Height < MinSelectionSize)
             {
                 // 太小的框当作误点：恢复提示（有建议区域就把参考底纹也画回来）
                 _selection = Rect.Empty;
                 _hasSelection = false;
-                _hadSelectionBeforeReframe = false;
                 SelectionBorder.Visibility = Visibility.Collapsed;
+                HandleLayer.Visibility = Visibility.Collapsed;
                 ShowFullDim();
                 Hint.Visibility = Visibility.Visible;
                 return;
             }
 
             _hasSelection = true;
-            _hadSelectionBeforeReframe = false;
             ApplySelectionVisual(_selection, showHandles: true);
             ShowToolbar();
+            return;
+        }
+
+        if (_resizing)
+        {
+            _resizing = false;
+            _resizeCorner = string.Empty;
+            ShowToolbar();
+            return;
+        }
+
+        if (_moving)
+        {
+            _moving = false;
+            ShowToolbar();
+            Cursor = Cursors.Cross;
             return;
         }
 
@@ -405,6 +448,66 @@ public partial class SnipOverlayWindow : Window
         {
             FinishDrawing();
         }
+    }
+
+    /// <summary>拖角缩放：另一侧的边固定，只动这一角；小于最小尺寸就顶住。</summary>
+    private void ApplyResize(Point point)
+    {
+        var left = _resizeStart.Left;
+        var top = _resizeStart.Top;
+        var right = _resizeStart.Right;
+        var bottom = _resizeStart.Bottom;
+
+        if (_resizeCorner.Contains('l'))
+        {
+            left = Math.Min(point.X, right - MinSelectionSize);
+        }
+        else
+        {
+            right = Math.Max(point.X, left + MinSelectionSize);
+        }
+
+        if (_resizeCorner.Contains('t'))
+        {
+            top = Math.Min(point.Y, bottom - MinSelectionSize);
+        }
+        else
+        {
+            bottom = Math.Max(point.Y, top + MinSelectionSize);
+        }
+
+        var rect = MoveIntoBounds(new Rect(left, top, right - left, bottom - top));
+        _selection = rect;
+        ApplySelectionVisual(rect, showHandles: true);
+    }
+
+    private void Handle_Down(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string corner } || !_hasSelection)
+        {
+            return;
+        }
+
+        _resizing = true;
+        _resizeCorner = corner;
+        _resizeStart = _selection;
+        HideToolbarWhileAdjusting();
+        e.Handled = true;
+    }
+
+    /// <summary>调整选区时先收起工具条，松手再摆出来，避免挡住手柄。</summary>
+    private void HideToolbarWhileAdjusting()
+    {
+        Toolbar.Visibility = Visibility.Collapsed;
+        SizeBadge.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>把选区整体挪进窗口范围（保持大小，不裁切）。</summary>
+    private Rect MoveIntoBounds(Rect rect)
+    {
+        var x = Math.Min(Math.Max(0, rect.X), Math.Max(0, Width - rect.Width));
+        var y = Math.Min(Math.Max(0, rect.Y), Math.Max(0, Height - rect.Height));
+        return new Rect(x, y, rect.Width, rect.Height);
     }
 
     private void ApplySelectionVisual(Rect rect, bool showHandles)
@@ -433,6 +536,25 @@ public partial class SnipOverlayWindow : Window
         SizeBadge.Visibility = Visibility.Visible;
         Canvas.SetLeft(SizeBadge, rect.X);
         Canvas.SetTop(SizeBadge, Math.Max(0, rect.Y - 26));
+
+        // 四角缩放手柄（拖角改大小，和微信截图一样）
+        HandleLayer.Visibility = showHandles && rect.Width > 0 && rect.Height > 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        if (HandleLayer.Visibility == Visibility.Visible)
+        {
+            PositionHandle(HandleTL, rect.Left, rect.Top);
+            PositionHandle(HandleTR, rect.Right, rect.Top);
+            PositionHandle(HandleBL, rect.Left, rect.Bottom);
+            PositionHandle(HandleBR, rect.Right, rect.Bottom);
+        }
+    }
+
+    private static void PositionHandle(FrameworkElement handle, double x, double y)
+    {
+        Canvas.SetLeft(handle, x - handle.Width / 2);
+        Canvas.SetTop(handle, y - handle.Height / 2);
     }
 
     private void ShowToolbar()
@@ -443,12 +565,50 @@ public partial class SnipOverlayWindow : Window
         var width = Toolbar.ActualWidth > 0 ? Toolbar.ActualWidth : 560;
         var height = Toolbar.ActualHeight > 0 ? Toolbar.ActualHeight : 40;
 
-        var left = Math.Clamp(_selection.X, 0, Math.Max(0, Width - width - 8));
+        // 只在「选区所在的那块屏」里摆：覆盖层铺的是整个虚拟桌面，
+        // 多屏拼接时另一块的坐标在屏幕上没有像素，工具条会被切掉一截。
+        var host = SelectionMonitorBounds();
+
+        var left = Math.Clamp(_selection.X,
+            host.Left + 8,
+            Math.Max(host.Left + 8, host.Right - width - 8));
+
         var below = _selection.Y + _selection.Height + 8;
-        var top = below + height <= Height - 8 ? below : Math.Max(8, _selection.Y - height - 8);
+        var top = below + height <= host.Bottom - 8
+            ? below
+            : Math.Max(host.Top + 8, _selection.Y - height - 8);
 
         Canvas.SetLeft(Toolbar, left);
         Canvas.SetTop(Toolbar, top);
+    }
+
+    /// <summary>
+    /// 选区所在的显示器范围，换算成覆盖层的 DIP 坐标。
+    /// 覆盖层铺满「整个虚拟桌面」，但多屏拼接时两块屏之间有空隙，
+    /// 工具条摆在空隙坐标上就会被切掉一半——所以只能在自己那块屏里摆。
+    /// </summary>
+    private Rect SelectionMonitorBounds()
+    {
+        var bounds = Services.ScreenCaptureService.GetVirtualScreenBounds();
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+
+        var scale = hwnd == IntPtr.Zero ? 1 : GetDpiForWindow(hwnd) / 96.0;
+        if (scale <= 0)
+        {
+            scale = 1;
+        }
+
+        var centerX = bounds.Left + (_selection.X + _selection.Width / 2) * scale;
+        var centerY = bounds.Top + (_selection.Y + _selection.Height / 2) * scale;
+
+        var monitor = System.Windows.Forms.Screen.FromPoint(
+            new System.Drawing.Point((int)centerX, (int)centerY)).Bounds;
+
+        return new Rect(
+            (monitor.Left - bounds.Left) / scale,
+            (monitor.Top - bounds.Top) / scale,
+            monitor.Width / scale,
+            monitor.Height / scale);
     }
 
     private double ScaleX => _screenshot.PixelWidth > 0 && Root.ActualWidth > 0
@@ -525,6 +685,25 @@ public partial class SnipOverlayWindow : Window
     private void Cancel_Click(object sender, RoutedEventArgs e) => Cancel();
 
     private void Copy_Click(object sender, RoutedEventArgs e) => CopyOnly();
+
+    private void LongShot_Click(object sender, RoutedEventArgs e) => StartLongShot();
+
+    /// <summary>
+    /// 长截图：遮罩在这里就关掉（隐藏模态窗等于关闭，之后没法再设 DialogResult），
+    /// 选区交给 PinManager 去启动滚动拼接条。
+    /// </summary>
+    public System.Drawing.Rectangle? LongShotRegion { get; private set; }
+
+    private void StartLongShot()
+    {
+        if (!_hasSelection || _selection.Width < 1 || _selection.Height < 1)
+        {
+            return;
+        }
+
+        LongShotRegion = SelectionScreenRect();
+        DialogResult = true;
+    }
 
     private void Pin_Click(object sender, RoutedEventArgs e) => Pin();
 
@@ -736,6 +915,11 @@ public partial class SnipOverlayWindow : Window
 
             case Key.C when Keyboard.Modifiers == ModifierKeys.Control:
                 CopyOnly();
+                e.Handled = true;
+                break;
+
+            case Key.L when Keyboard.Modifiers == ModifierKeys.Control:
+                StartLongShot();
                 e.Handled = true;
                 break;
         }

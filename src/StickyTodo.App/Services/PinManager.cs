@@ -104,6 +104,12 @@ public sealed class PinManager
 
     private PinWindow? ShowOverlayAndPin(SnipOverlayWindow overlay)
     {
+        // 长截图：遮罩已经关了，这里开拼接条，完成后照常贴出来
+        if (overlay.LongShotRegion is { } longShotRegion)
+        {
+            return PinLongShot(overlay, longShotRegion);
+        }
+
         var result = overlay.Result;
 
         if (result is null)
@@ -125,6 +131,52 @@ public sealed class PinManager
         Log.Information("[pin] 截图已贴出：{Width}x{Height}（同时已复制到剪贴板）",
             result.PixelWidth, result.PixelHeight);
         return Pin(result, _lastTopLeft);
+    }
+
+    /// <summary>长截图收尾：滚动拼接条关掉后，和普通截图一样贴到桌面 + 进剪贴板。</summary>
+    private PinWindow? PinLongShot(SnipOverlayWindow overlay, System.Drawing.Rectangle region)
+    {
+        var bar = new Views.LongShotBarWindow(region);
+        if (bar.ShowDialog() != true || bar.Result is not { } image)
+        {
+            Log.Information("[pin] 长截图取消");
+            return null;
+        }
+
+        _lastImage = image;
+        _lastTopLeft = overlay.SelectionTopLeft;
+        CopyImageToClipboard(image);
+
+        Log.Information("[pin] 长截图已贴出：{Width}x{Height}", image.PixelWidth, image.PixelHeight);
+        return Pin(image, _lastTopLeft);
+    }
+
+    /// <summary>剪贴板同一时间只能被一个程序占用，被短暂占着时重试几次。</summary>
+    private static void CopyImageToClipboard(System.Windows.Media.Imaging.BitmapSource image)
+    {
+        var thread = new System.Threading.Thread(() =>
+        {
+            for (var attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    System.Windows.Clipboard.SetImage(image);
+                    return;
+                }
+                catch (Exception)
+                {
+                    if (attempt >= 3)
+                    {
+                        return;
+                    }
+
+                    System.Threading.Thread.Sleep(120);
+                }
+            }
+        });
+
+        thread.SetApartmentState(System.Threading.ApartmentState.STA);
+        thread.Start();
     }
 
     /// <summary>F3：把上一次的截图再贴一张（每次错开一点，避免完全重叠）。</summary>

@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Interop;
 using StickyTodo.Core.Localization;
 
 namespace StickyTodo.App.Views;
@@ -181,11 +182,46 @@ public partial class GifRegionPickerWindow : Window
         }
 
         TopHint.Margin = new Thickness(0);
-        System.Windows.Controls.Canvas.SetLeft(Toolbar, Math.Max(12, Math.Min(left, Width - width - 12)));
-        System.Windows.Controls.Canvas.SetTop(Toolbar, Math.Max(12, Math.Min(top, Height - height - 12)));
 
-        System.Windows.Controls.Canvas.SetLeft(TopHint, Math.Max(12, (Width - 520) / 2));
-        System.Windows.Controls.Canvas.SetTop(TopHint, 24);
+        // 只在选区所在的那块屏里摆：覆盖层铺的是整个虚拟桌面，多屏拼接时
+        // 另一块的坐标在屏幕上没有像素，工具条会被切掉一截。
+        var host = SelectionMonitorBounds(anchor);
+        System.Windows.Controls.Canvas.SetLeft(Toolbar,
+            Math.Max(host.Left + 12, Math.Min(left, host.Right - width - 12)));
+        System.Windows.Controls.Canvas.SetTop(Toolbar,
+            Math.Max(host.Top + 12, Math.Min(top, host.Bottom - height - 12)));
+
+        var hintWidth = TopHint.DesiredSize.Width > 0 ? TopHint.DesiredSize.Width : 520;
+        System.Windows.Controls.Canvas.SetLeft(TopHint,
+            Math.Max(host.Left + 12, host.Left + (host.Width - hintWidth) / 2));
+        System.Windows.Controls.Canvas.SetTop(TopHint, host.Top + 24);
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    /// <summary>anchor 所在显示器的范围（换算成这个覆盖层窗口的 DIP 坐标）。</summary>
+    private Rect SelectionMonitorBounds(Rect anchor)
+    {
+        var bounds = Services.ScreenCaptureService.GetVirtualScreenBounds();
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        var scale = hwnd == IntPtr.Zero ? 1 : GetDpiForWindow(hwnd) / 96.0;
+        if (scale <= 0)
+        {
+            scale = 1;
+        }
+
+        var centerX = bounds.Left + (anchor.X + anchor.Width / 2) * scale;
+        var centerY = bounds.Top + (anchor.Y + anchor.Height / 2) * scale;
+
+        var monitor = System.Windows.Forms.Screen.FromPoint(
+            new System.Drawing.Point((int)centerX, (int)centerY)).Bounds;
+
+        return new Rect(
+            (monitor.Left - bounds.Left) / scale,
+            (monitor.Top - bounds.Top) / scale,
+            monitor.Width / scale,
+            monitor.Height / scale);
     }
 
     private Rect ToDipRect(System.Drawing.Rectangle px)

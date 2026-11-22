@@ -366,12 +366,14 @@ Dependency direction: `App -> Infrastructure -> Core`. Core knows nothing about 
 - Create, rename and delete tags; deleting a tag does not affect the to-dos themselves
 
 **Global hotkeys** (work even when another window has focus)
-- `Ctrl+Alt+N` new to-do (opens the default to-do board and focuses the input)
-- `Ctrl+Alt+H` show / hide all notes
-- `Ctrl+Alt+L` lock / unlock the active board
-- `F1` capture the screen (annotate, then pin with Enter)
-- `F3` pin the last capture again (multiple pins)
-- If registration fails (taken by another program) it is skipped silently and startup is unaffected
+- Defaults: `Ctrl+Alt+N` new to-do / `Ctrl+Alt+H` show-hide / `Ctrl+Alt+L` lock board / `F1` capture / `F2` record GIF / `F3` pin again / `F4` stop recording
+- **All seven are editable**: in Settings → Shortcuts click the button and press the new combination (F1–F24 and PrintScreen can be used alone; letters/digits need Ctrl/Alt/Shift/Win). Duplicates are rejected inline
+- Shortcuts taken by other programs are listed in Settings and the log; the rest keep working
+
+**Screenshot / pin (WeChat-style selection)**
+- Adjust the selection after dragging: drag any corner to resize, drag inside to move; double-click no longer captures
+- **Long screenshot**: press `Ctrl+L` or click "Long" on the toolbar, scroll slowly, then finish — frames are stitched by overlap into one tall image (max 30000 px) and pinned + copied
+- The toolbar stays inside the monitor that owns the selection, so multi-monitor gap coordinates never clip it
 
 **Motion (consistent immediate feedback)**
 - **Window entrance**: fade-in plus a slight scale-up after the position settles (the animation targets the content, not the Window itself, so translucent windows are not bitmap-cached mid-animation, which would blur text)
