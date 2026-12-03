@@ -369,6 +369,7 @@ Dependency direction: `App -> Infrastructure -> Core`. Core knows nothing about 
 - Defaults: `Ctrl+Alt+N` new to-do / `Ctrl+Alt+H` show-hide / `Ctrl+Alt+L` lock board / `F1` capture / `F2` record GIF / `F3` pin again / `F4` stop recording
 - **All seven are editable**: in Settings → Shortcuts click the button and press the new combination (F1–F24 and PrintScreen can be used alone; letters/digits need Ctrl/Alt/Shift/Win). Duplicates are rejected inline
 - Shortcuts taken by other programs are listed in Settings and the log; the rest keep working
+- Press **F10** to temporarily disable / re-enable all StickyTodo hotkeys (a tray balloon confirms; handy when another app conflicts)
 
 **Screenshot / pin (WeChat-style selection)**
 - Adjust the selection after dragging: drag any corner to resize, drag inside to move; double-click no longer captures

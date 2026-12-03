@@ -24,6 +24,13 @@ public sealed class TrayService : IDisposable
 
     private TrayIconHost? _tray;
     private WinForms.ContextMenuStrip? _menu;
+
+    /// <summary>带快捷键提示的菜单项（动作名 → 菜单项），打开菜单时刷新文本。</summary>
+    private readonly List<(WinForms.ToolStripMenuItem Item, string Action)> _shortcutItems = new();
+
+    private WinForms.ToolStripMenuItem? _pauseHotkeys;
+
+    private WinForms.ToolStripMenuItem? _gifHint;
     private WinForms.ToolStripMenuItem? _boardsMenu;
     private PomodoroWindow? _pomodoroWindow;
     private WinForms.ToolStripMenuItem? _eyeFilterToggle;
@@ -42,6 +49,25 @@ public sealed class TrayService : IDisposable
         _services = services;
         _eyeCare = eyeCare;
         _eyeGamma = eyeGamma;
+    }
+
+    /// <summary>打开菜单前刷新快捷键文本与「暂停」勾选状态。</summary>
+    private void RefreshShortcutLabels()
+    {
+        foreach (var (item, action) in _shortcutItems)
+        {
+            item.ShortcutKeyDisplayString = Shortcut(action);
+        }
+
+        if (_pauseHotkeys is not null)
+        {
+            _pauseHotkeys.Checked = !_services.GetRequiredService<HotKeyService>().Enabled;
+        }
+
+        if (_gifHint is not null)
+        {
+            _gifHint.Text = Loc.F("gif.hint", Shortcut("snip"), Shortcut("recordGif"), Shortcut("stopRecord"));
+        }
     }
 
     /// <summary>托盘菜单里的快捷键提示：跟着设置走，改完立即反映。</summary>
@@ -73,6 +99,9 @@ public sealed class TrayService : IDisposable
         var menu = new WinForms.ContextMenuStrip();
         _menu = menu;
 
+        // 快捷键文本是运行时才读设置的，打开菜单时刷新一遍（改完设置不用重启）
+        menu.Opening += (_, _) => RefreshShortcutLabels();
+
         var manager = new WinForms.ToolStripMenuItem(Loc.T("tray.manager"));
         manager.Click += (_, _) => ShowManager();
         menu.Items.Add(manager);
@@ -80,6 +109,11 @@ public sealed class TrayService : IDisposable
         var settings = new WinForms.ToolStripMenuItem(Loc.T("common.settings"));
         settings.Click += (_, _) => (System.Windows.Application.Current as App)?.ShowSettings();
         menu.Items.Add(settings);
+
+        // F10 的等价入口：临时关掉全部快捷键（再点一次恢复）
+        _pauseHotkeys = new WinForms.ToolStripMenuItem(Loc.T("tray.pauseHotkeys"));
+        _pauseHotkeys.Click += (_, _) => _services.GetRequiredService<HotKeyService>().ToggleEnabled();
+        menu.Items.Add(_pauseHotkeys);
 
         var pomodoro = new WinForms.ToolStripMenuItem(Loc.T("tray.pomodoro"));
         pomodoro.Click += (_, _) => System.Windows.Application.Current?.Dispatcher.Invoke(ShowPomodoro);
@@ -404,6 +438,7 @@ public sealed class TrayService : IDisposable
             _ = pins.CaptureAndPinAsync();
         });
         menu.Items.Add(snip);
+        _shortcutItems.Add((snip, "snip"));
 
         var pinAgain = new WinForms.ToolStripMenuItem(Loc.T("tray.pinAgain"))
         {
@@ -416,6 +451,7 @@ public sealed class TrayService : IDisposable
             pins.PinLast();
         });
         menu.Items.Add(pinAgain);
+        _shortcutItems.Add((pinAgain, "pinAgain"));
 
         var unlockPins = new WinForms.ToolStripMenuItem(Loc.T("tray.unlockPins"));
         unlockPins.Click += (_, _) => System.Windows.Application.Current?.Dispatcher.Invoke(() =>
@@ -464,10 +500,12 @@ public sealed class TrayService : IDisposable
 
         recordGif.DropDownItems.Add(new WinForms.ToolStripSeparator());
 
-        // 热键提示放在子菜单里，平时不占地方（F1 截图 · F2 录 GIF · F4 停止）
-        recordGif.DropDownItems.Add(new WinForms.ToolStripMenuItem(Loc.T("gif.hint")) { Enabled = false });
+        // 热键提示放在子菜单里，平时不占地方（打开菜单时按当前设置重算）
+        _gifHint = new WinForms.ToolStripMenuItem(Loc.T("gif.hint")) { Enabled = false };
+        recordGif.DropDownItems.Add(_gifHint);
 
         menu.Items.Add(recordGif);
+        _shortcutItems.Add((recordGif, "recordGif"));
 
         var stopGif = new WinForms.ToolStripMenuItem(Loc.T("gif.stop"))
         {
@@ -480,6 +518,7 @@ public sealed class TrayService : IDisposable
             gifs.StopRecording();
         });
         menu.Items.Add(stopGif);
+        _shortcutItems.Add((stopGif, "stopRecord"));
 
         menu.Items.Add(new WinForms.ToolStripSeparator());
 
@@ -494,6 +533,7 @@ public sealed class TrayService : IDisposable
         };
         toggleAll.Click += (_, _) => _windows.ToggleBoardsVisibility();
         menu.Items.Add(toggleAll);
+        _shortcutItems.Add((toggleAll, "toggleBoards"));
 
         // 换显示器 / 改分辨率后窗口跑到屏幕外时，一键收回当前屏幕右上角
         var resetWindows = new WinForms.ToolStripMenuItem(Loc.T("tray.resetWindows"));

@@ -424,6 +424,7 @@ dotnet run --project tools/IconGen -c Release -- src/StickyTodo.App/Assets/stick
 - 默认：`Ctrl+Alt+N` 新建待办 / `Ctrl+Alt+H` 显示隐藏 / `Ctrl+Alt+L` 锁定看板 / `F1` 截图 / `F2` 录 GIF / `F3` 再贴一张 / `F4` 停止录制
 - **七个快捷键都能改**：设置页「快捷键」点右侧按钮，按下新的组合即可（F1–F24、PrintScreen 可单独用，字母/数字必须带 Ctrl/Alt/Shift/Win）；和别的动作重复会当场提示
 - 注册失败（被别的程序占用）会在设置页和日志里列出来，不影响其它快捷键
+- 按 **F10** 可临时关闭 / 恢复全部 StickyTodo 快捷键（托盘会弹提示，查冲突时很方便）
 
 **截图 / 贴图（参考 QQ 截图）**
 - `F1` 抓全屏 → 拖拽框选 → 浮动工具条：**画笔（1–16 px 可调）/ 直线 / 矩形 / 文字 / 5 种颜色 / 撤销**，`Esc` 取消、`Enter` 或「贴图」贴到桌面

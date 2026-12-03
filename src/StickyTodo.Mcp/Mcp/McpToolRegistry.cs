@@ -832,6 +832,13 @@ public sealed class McpToolRegistry
         "eye.temp.enabled",
         "eye.temp.kelvin",
         "eye.temp.compositor",
+        "hotkey.newTodo",
+        "hotkey.toggleBoards",
+        "hotkey.lockActive",
+        "hotkey.snip",
+        "hotkey.pinAgain",
+        "hotkey.recordGif",
+        "hotkey.stopRecord",
     ];
 
     private JsonObject SettingsJson() => new()
@@ -899,6 +906,27 @@ public sealed class McpToolRegistry
             case "eye.temp.compositor":
                 _settings.EyeTempCompositor = ParseBool(value, key);
                 ApplyEye();
+                break;
+            case "hotkey.newTodo":
+                _settings.HotKeyNewTodo = value ?? string.Empty;
+                break;
+            case "hotkey.toggleBoards":
+                _settings.HotKeyToggleBoards = value ?? string.Empty;
+                break;
+            case "hotkey.lockActive":
+                _settings.HotKeyLockActive = value ?? string.Empty;
+                break;
+            case "hotkey.snip":
+                _settings.HotKeySnip = value ?? string.Empty;
+                break;
+            case "hotkey.pinAgain":
+                _settings.HotKeyPinAgain = value ?? string.Empty;
+                break;
+            case "hotkey.recordGif":
+                _settings.HotKeyRecordGif = value ?? string.Empty;
+                break;
+            case "hotkey.stopRecord":
+                _settings.HotKeyStopRecord = value ?? string.Empty;
                 break;
             default:
                 throw new McpInvalidParamsException($"不支持的设置键：{key}。支持：{string.Join("、", AllowedSettingKeys)}");

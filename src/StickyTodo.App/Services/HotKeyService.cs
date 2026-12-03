@@ -23,6 +23,11 @@ public sealed class HotKeyService : IDisposable
     private const int IdRecordGif = 0x6106;
     private const int IdStopRecord = 0x6107;
 
+    /// <summary>F10：临时关闭/恢复其它快捷键（自己始终注册着，不然关了就打不开）。</summary>
+    private const int IdToggleHotkeys = 0x6108;
+
+    private const uint VkF10 = 0x79;
+
     private const uint ModNoRepeat = 0x4000;
 
     private readonly AppSettingsService _settings;
@@ -31,6 +36,7 @@ public sealed class HotKeyService : IDisposable
 
     private HwndSource? _source;
     private nint _handle;
+    private bool _suspended;
 
     private Action? _onNewTodo;
     private Action? _onToggleBoards;
@@ -45,6 +51,12 @@ public sealed class HotKeyService : IDisposable
         _settings = settings;
         _settings.SettingChanged += OnSettingChanged;
     }
+
+    /// <summary>快捷键当前是否启用（F10 切换；只影响本次运行，不写设置）。</summary>
+    public bool Enabled => !_suspended;
+
+    /// <summary>F10 切换后触发，参数 = 切换后的 Enabled。</summary>
+    public event Action<bool>? EnabledChanged;
 
     /// <summary>最近一次注册失败的项（"截图（F1）：已被其它程序占用" 这种），界面用来提示。</summary>
     public IReadOnlyList<string> FailedActions => _failed;
@@ -96,6 +108,11 @@ public sealed class HotKeyService : IDisposable
         _onRecordGif = onRecordGif;
         _onStopRecord = onStopRecord;
 
+        if (!RegisterHotKey(_handle, IdToggleHotkeys, ModNoRepeat, VkF10))
+        {
+            Serilog.Log.Warning("[hotkey] F10（暂停快捷键）注册失败，可能已被其它程序占用");
+        }
+
         return RegisterAll();
     }
 
@@ -108,13 +125,37 @@ public sealed class HotKeyService : IDisposable
     /// <summary>按当前设置整体重注册（设置页改完快捷键后调用；失败项见 <see cref="FailedActions"/>）。</summary>
     public int Reload()
     {
-        if (_handle == nint.Zero)
+        if (_handle == nint.Zero || _suspended)
         {
-            return 0;
+            return 0; // 暂停期间改设置只落库，等 F10 恢复时再按新值注册
         }
 
         UnregisterAll();
         return RegisterAll();
+    }
+
+    /// <summary>F10：临时关闭 / 恢复其它快捷键。返回切换后的状态（true = 已启用）。</summary>
+    public bool ToggleEnabled()
+    {
+        if (_handle == nint.Zero)
+        {
+            return !_suspended;
+        }
+
+        if (_suspended)
+        {
+            _suspended = false;
+            RegisterAll();
+        }
+        else
+        {
+            _suspended = true;
+            UnregisterAll();
+        }
+
+        Serilog.Log.Information(_suspended ? "[hotkey] 已暂停全局快捷键（F10 恢复）" : "[hotkey] 已恢复全局快捷键");
+        EnabledChanged?.Invoke(!_suspended);
+        return !_suspended;
     }
 
     private int RegisterAll()
@@ -207,6 +248,10 @@ public sealed class HotKeyService : IDisposable
                 break;
             case IdStopRecord:
                 _onStopRecord?.Invoke();
+                handled = true;
+                break;
+            case IdToggleHotkeys:
+                ToggleEnabled();
                 handled = true;
                 break;
         }

@@ -635,6 +635,12 @@ public partial class App : System.Windows.Application
             onRecordGif: gifs.ToggleRecording,
             onStopRecord: gifs.StopRecording);
 
+        // F10 临时关闭/恢复快捷键：托盘气泡给个明确反馈
+        var tray = _host.Services.GetRequiredService<TrayService>();
+        hotKeys.EnabledChanged += enabled => tray.Notify(
+            StickyTodo.Core.Localization.Loc.T("hotkey.title"),
+            StickyTodo.Core.Localization.Loc.T(enabled ? "hotkey.resumed" : "hotkey.suspended"));
+
         var settings = _host.Services.GetRequiredService<AppSettingsService>();
         Log.Information(
             "全局快捷键已注册 {Count}/7：{New} 新建待办 / {Toggle} 显示隐藏 / {Lock} 锁定当前看板 / {Snip} 截图 / "
