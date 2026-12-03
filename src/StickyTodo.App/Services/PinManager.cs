@@ -46,13 +46,43 @@ public sealed class PinManager
             return null;
         }
 
-        var overlay = await ShowOverlayAsync();
-        if (overlay is null)
+        // 记下截图前的前台窗口：遮罩是模态窗，关掉时 Windows/WPF 会去激活
+        // 本进程里上一次活跃的窗口（往往是某个看板），看板就被顶到前面了。
+        // 截完（或取消）后把前台还原回去，看板的层级也就不会被改变。
+        var previousForeground = GetForegroundWindow();
+
+        try
         {
-            return null;
+            var overlay = await ShowOverlayAsync();
+            if (overlay is null)
+            {
+                return null;
+            }
+
+            return ShowOverlayAndPin(overlay);
+        }
+        finally
+        {
+            RestoreForeground(previousForeground);
+        }
+    }
+
+    /// <summary>把前台还给截图前的那个窗口（还活着才还）。</summary>
+    private static void RestoreForeground(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero || !IsWindow(hwnd))
+        {
+            return;
         }
 
-        return ShowOverlayAndPin(overlay);
+        try
+        {
+            _ = SetForegroundWindow(hwnd);
+        }
+        catch (Exception)
+        {
+            // 前台切换失败不影响截图结果
+        }
     }
 
     /// <summary>
@@ -236,6 +266,17 @@ public sealed class PinManager
 
         return count;
     }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(IntPtr hwnd);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool IsWindow(IntPtr hwnd);
 
     /// <summary>关掉所有贴图。</summary>
     public int CloseAll()
