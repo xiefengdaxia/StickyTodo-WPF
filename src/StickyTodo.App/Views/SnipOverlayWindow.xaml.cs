@@ -58,6 +58,11 @@ public partial class SnipOverlayWindow : Window
     /// <summary>选区最小尺寸（DIP）。</summary>
     private const double MinSelectionSize = 8;
 
+    // 点选区外面开始重新框选：如果只是点一下（没拖出框），恢复原选区，
+    // 这样第二下双击还能确定截图。
+    private Rect _selectionBeforeReframe;
+    private bool _hadSelectionBeforeReframe;
+
     // 当前笔画
     private Shape? _currentShape;
     private Polyline? _currentPolyline;
@@ -341,8 +346,8 @@ public partial class SnipOverlayWindow : Window
             return;
         }
 
-        // 选好区域后在选区里双击 = 确定截图（同工具条的「截图」）
-        if (e.ClickCount >= 2 && _hasSelection && _tool == Tool.Select && _selection.Contains(point))
+        // 有选区时双击 = 确定截图（选区内、选区外都行）
+        if (e.ClickCount >= 2 && _hasSelection && _tool == Tool.Select)
         {
             _moving = false;
             CopyOnly();
@@ -359,7 +364,10 @@ public partial class SnipOverlayWindow : Window
             return;
         }
 
-        // 重新框选
+        // 重新框选：先记住旧选区，点一下没拖动就还原（双击确定要用）
+        _hadSelectionBeforeReframe = _hasSelection;
+        _selectionBeforeReframe = _selection;
+
         _dragging = true;
         _dragOrigin = point;
         _hasSelection = false;
@@ -420,6 +428,17 @@ public partial class SnipOverlayWindow : Window
 
             if (_selection.Width < MinSelectionSize || _selection.Height < MinSelectionSize)
             {
+                // 只是点了一下（没拖出框）：有旧选区就还原，第二下双击还能确定截图
+                if (_hadSelectionBeforeReframe && _selectionBeforeReframe.Width >= MinSelectionSize)
+                {
+                    _selection = _selectionBeforeReframe;
+                    _hasSelection = true;
+                    _hadSelectionBeforeReframe = false;
+                    ApplySelectionVisual(_selection, showHandles: true);
+                    ShowToolbar();
+                    return;
+                }
+
                 // 太小的框当作误点：恢复提示（有建议区域就把参考底纹也画回来）
                 _selection = Rect.Empty;
                 _hasSelection = false;
@@ -431,6 +450,7 @@ public partial class SnipOverlayWindow : Window
             }
 
             _hasSelection = true;
+            _hadSelectionBeforeReframe = false;
             ApplySelectionVisual(_selection, showHandles: true);
             ShowToolbar();
             return;
