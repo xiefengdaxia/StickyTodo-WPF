@@ -155,7 +155,7 @@
                 <Button Click="Undo_Click" Content="撤销" Style="{StaticResource SnipTool}" ToolTip="撤销上一笔" />
                 <Button Click="Cancel_Click" Content="取消" Style="{StaticResource SnipTool}" ToolTip="取消截图（Esc）" />
                 <Button Click="Pin_Click" Content="贴图" Style="{StaticResource SnipPrimary}" ToolTip="贴到桌面并复制（Enter / F3）" />
-                <Button Click="Copy_Click" Content="截图" Style="{StaticResource SnipTool}" ToolTip="截图到剪贴板（Ctrl+C / Enter），可直接粘到聊天框" />
+                <Button Click="Copy_Click" Content="截图" Style="{StaticResource SnipTool}" ToolTip="截图到剪贴板（双击选区 / Ctrl+C），可直接粘到聊天框" />
                 <Button Click="LongShot_Click" Content="长图" Style="{StaticResource SnipTool}" ToolTip="滚动截长图：框好区域后点这里，慢慢往下滚，完成时自动拼成一张（Ctrl+L）" />
                 </StackPanel>
             </Border>
@@ -163,12 +163,13 @@
 
         <!-- 提示 -->
         <TextBlock x:Name="Hint"
-                   Text="拖动框选 · 拖角改大小 · 按住选区移动 · Enter 贴图 · Esc 取消"
+                   Text="拖动框选 · 拖角改大小 · 按住选区移动 · 双击选区截图 · Enter 贴图 · Esc 取消"
                    Foreground="#CCFFFFFF" FontSize="13"
                    HorizontalAlignment="Center" VerticalAlignment="Center"
                    IsHitTestVisible="False" />
 
         </Grid>
 </Window>
+
 
 

@@ -372,7 +372,7 @@ Dependency direction: `App -> Infrastructure -> Core`. Core knows nothing about 
 - Press **F10** to temporarily disable / re-enable all StickyTodo hotkeys (a tray balloon confirms; handy when another app conflicts)
 
 **Screenshot / pin (WeChat-style selection)**
-- Adjust the selection after dragging: drag any corner to resize, drag inside to move; double-click no longer captures
+- Adjust the selection after dragging: drag any corner to resize, drag inside to move; double-click inside the selection confirms the capture (same as the toolbar button)
 - **Long screenshot**: press `Ctrl+L` or click "Long" on the toolbar, scroll slowly, then finish — frames are stitched by overlap into one tall image (max 30000 px) and pinned + copied
 - The toolbar stays inside the monitor that owns the selection, so multi-monitor gap coordinates never clip it
 
@@ -571,5 +571,6 @@ Quota checks are only allowed in `TodoService`; the UI's only job is to surface 
 
 All code, UI, copy and colors are original to this project; no decompiled artifacts, resource files or private APIs from any third-party program were copied.
 System fonts used for rendering (such as "Microsoft YaHei UI" / "Yu Gothic UI" / "Malgun Gothic") remain under their own licenses and are not distributed with this project.
+
 
 

@@ -341,6 +341,14 @@ public partial class SnipOverlayWindow : Window
             return;
         }
 
+        // 选好区域后在选区里双击 = 确定截图（同工具条的「截图」）
+        if (e.ClickCount >= 2 && _hasSelection && _tool == Tool.Select && _selection.Contains(point))
+        {
+            _moving = false;
+            CopyOnly();
+            return;
+        }
+
         // 选区里按下去：整块平移（微信截图的做法）；拖四角改大小由 Handle_Down 处理
         if (_hasSelection && _tool == Tool.Select && _selection.Contains(point))
         {
