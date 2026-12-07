@@ -8,8 +8,12 @@
 //     沙盒内存，所以对原文做定点正则抽取，一个模型只留 4 个数字；
 //   - 只给看板上「勾上」的模型取价（勾选由宿主注入成 uiState），勾了还没价的优先；
 //     取价走 http_get_many：C# 侧并发 6 个、整批 12 秒上限，页面用上一轮缓存补齐（prior）。
-var HOT_URL = 'https://a6api.vip/api/marketplace/hot-models';
-var API = 'https://a6api.vip/api/marketplace/public/channels/search';
+var HOT_PATH = '/api/marketplace/hot-models';
+var API_PATH = '/api/marketplace/public/channels/search';
+// 入口域名按顺序试：cf.a6api.net 是官方 CF 线路，最稳；
+// a6api.vip 的 DNS 在部分网络会被劫持成广告页（HTTP 200 但返回 HTML），放后面兜底。
+var HOSTS = ['https://cf.a6api.net', 'https://api.a6api.vip', 'https://a6api.vip'];
+var BASE = HOSTS[0];
 
 var FX_FALLBACK = 7.3;      // 汇率接口全挂时的兜底（写死会有偏差，只当保险）
 // 两个免费、无需 key 的公开中间价接口，按顺序试
@@ -24,7 +28,7 @@ var DEFAULT_BRANDS = 6;     // 默认勾选：渠道数前 6 个品牌各挑一�
 var MAX_FETCH = 80;         // 单轮最多取多少个模型（勾选一般远小于这个）
 var CONCURRENCY = 4;        // 批量取价的并发数（并发 6 会被接口 429，4 刚好）
 var REQ_TIMEOUT_MS = 4000;  // 单个模型请求上限
-var BATCH_DEADLINE_MS = 12000; // 整批墙钟上限（Jint 硬超时 30s，留足余量）
+var BATCH_DEADLINE_MS = 20000; // 整批墙钟上限（Jint 硬超时 30s；cf 线路单请求约 1s，40+ 个模型要 12s 上下）
 
 // 热门接口挂了时的兜底清单：看板不能变成空白
 var FALLBACK_BRANDS = ['OpenAI', 'Anthropic', 'DeepSeek', 'Zhipu', 'Moonshot', 'xAI', 'Alibaba', 'XIAOMI', 'MiniMax', 'Google'];
@@ -112,25 +116,33 @@ function fetchFx() {
 // ---------------- 模型清单：热门模型接口 ----------------
 // 返回 { models: [{ m, brand, listings, on, bi }], error }
 function buildCatalog() {
-    var res = http_get(HOT_URL, 8000);
-    var body = res && res.body ? String(res.body) : '';
-    var error = '';
+    var error = '', lastFail = '';
     var models = [], brands = [];
+    var payload = null;
 
-    if (body.charAt(0) !== '{') {
-        error = '热门模型接口 HTTP ' + (res ? res.status : '?') +
-            (res && res.statusText ? ' · ' + res.statusText : '');
-    } else {
-        var payload;
+    // 依次试入口域名：被劫持的域名会返回 HTTP 200 + 广告页 HTML，不能只看状态码
+    for (var h = 0; h < HOSTS.length && !payload; h++) {
+        var res = http_get(HOSTS[h] + HOT_PATH, 8000);
+        var body = res && res.body ? String(res.body) : '';
+        if (body.charAt(0) !== '{') {
+            lastFail = 'HTTP ' + (res ? res.status : '?') +
+                (res && res.statusText ? ' · ' + res.statusText : '') + '，返回的是网页（域名可能被劫持）';
+            continue;
+        }
         try {
             payload = JSON.parse(body);
+            BASE = HOSTS[h];   // 取价也用这个能通的入口
         } catch (e) {
             payload = null;
-            error = '热门模型接口不是合法 JSON';
+            lastFail = '不是合法 JSON';
         }
+    }
 
-        var items = (payload && payload.data && payload.data.items) || [];
-        var brandInfo = (payload && payload.data && payload.data.brands) || [];
+    if (!payload) {
+        error = '热门模型接口失败：' + (lastFail || '无返回');
+    } else {
+        var items = (payload.data && payload.data.items) || [];
+        var brandInfo = (payload.data && payload.data.brands) || [];
 
         // 品牌按渠道数排序（picker 的分组顺序 / 默认勾选都靠它）
         var byListings = brandInfo.slice().sort(function (a, b) {
@@ -238,7 +250,7 @@ function firstNum(chunk, field) {
 
 // 某模型的取价 URL（前 10 家渠道）
 function priceUrl(model) {
-    return API + '?page=1&page_size=10&sort=price_asc&model=' + encodeURIComponent(model);
+    return BASE + API_PATH + '?page=1&page_size=10&sort=price_asc&model=' + encodeURIComponent(model);
 }
 
 // 解析一个取价响应 → { ok, n, in, out, cr, cw } 或 { ok:false, err }
@@ -246,7 +258,8 @@ function parsePrice(res) {
     var body = res && res.body ? String(res.body) : '';
     if (body.charAt(0) !== '{') {
         var why = res && res.statusText ? ' · ' + res.statusText : '';
-        return { ok: false, err: '取价失败 HTTP ' + (res ? res.status : '?') + why };
+        var hint = res && res.status === 0 ? '' : '（返回网页，不是 JSON）';
+        return { ok: false, err: '取价失败 HTTP ' + (res ? res.status : '?') + why + hint };
     }
     var chunks = body.split('"listing_id"');
     var n = Math.min(10, chunks.length - 1);
