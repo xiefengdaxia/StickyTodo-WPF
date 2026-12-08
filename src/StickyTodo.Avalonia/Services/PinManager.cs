@@ -1,4 +1,7 @@
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input.Platform;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using StickyTodo.Notes.Views;
 
@@ -39,9 +42,29 @@ public sealed class PinManager
                 return;
             }
 
-            _lastPng = result.Png;
+            if (result.LongShotRegion is { } region)
+            {
+                var bar = new LongShotBarWindow(region);
+                var longShot = await bar.ShowAsync();
+                if (longShot is null)
+                {
+                    return;
+                }
+
+                _lastPng = longShot;
+                _lastTopLeft = new PixelPoint(region.X, region.Y);
+                Pin(longShot, _lastTopLeft);
+                return;
+            }
+
+            if (result.Png is not { Length: > 0 } image)
+            {
+                return;
+            }
+
+            _lastPng = image;
             _lastTopLeft = result.TopLeft;
-            Pin(result.Png, result.TopLeft);
+            Pin(image, result.TopLeft);
         }
         catch (Exception ex)
         {
@@ -74,7 +97,33 @@ public sealed class PinManager
         _pins.Add(window);
         window.Show();
         window.Activate();
+        _ = CopyImageToClipboardAsync(window, png);
         Log.Info("[pin] 贴图已贴出：" + window.Width + "x" + window.Height);
+    }
+
+    /// <summary>
+    /// 把截图放进剪贴板。Avalonia 的 SetBitmapAsync 是延迟渲染：必须 FlushAsync()
+    /// 把数据立刻交给系统，之后才能释放 Bitmap（见 Avalonia issue #21334）。
+    /// </summary>
+    private static async Task CopyImageToClipboardAsync(Window owner, byte[] png)
+    {
+        try
+        {
+            var clipboard = TopLevel.GetTopLevel(owner)?.Clipboard;
+            if (clipboard is null)
+            {
+                return;
+            }
+
+            using var bitmap = new Avalonia.Media.Imaging.Bitmap(new MemoryStream(png));
+            await clipboard.SetBitmapAsync(bitmap);
+            await clipboard.FlushAsync();
+            Log.Info("[pin] 图片已复制到剪贴板");
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("[pin] 复制图片到剪贴板失败：" + ex.Message);
+        }
     }
 
     /// <summary>关掉所有贴图。</summary>
