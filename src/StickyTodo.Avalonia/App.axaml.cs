@@ -613,16 +613,32 @@ public partial class App : Application
 
     private static void AttachHotKeys(AppServices services)
     {
-        services.HotKeys.Attach(
+        services.HotKeys.EnabledChanged += enabled => Dispatcher.UIThread.Post(() =>
+        {
+            var toast = new ToastWindow("StickyTodo 快捷键",
+                enabled ? "已恢复全部快捷键" : "已暂停全部快捷键（按 F10 恢复）");
+            toast.Show();
+        });
+
+        var registered = services.HotKeys.Attach(
             onNewTodo: () => Dispatcher.UIThread.Post(services.Windows.OpenDefaultBoardForNewTodo),
             onToggleBoards: () => Dispatcher.UIThread.Post(services.Windows.ToggleBoardsVisibility),
             onLockActive: () => Dispatcher.UIThread.Post(() => services.Windows.ToggleActiveLock()),
-            onCapture: () => Dispatcher.UIThread.Post(() => _ = services.Pin.CaptureAndPinAsync()),
-            onRepin: () => Dispatcher.UIThread.Post(services.Pin.PinLast));
+            onSnip: () => Dispatcher.UIThread.Post(() => _ = services.Pin.CaptureAndPinAsync()),
+            onPinAgain: () => Dispatcher.UIThread.Post(services.Pin.PinLast));
 
-        Log.Info($"全局快捷键已注册：{HotKeyService.NewTodoHotKey} 新建待办 / "
-                 + $"{HotKeyService.ToggleBoardsHotKey} 显示隐藏 / {HotKeyService.LockActiveHotKey} 锁定当前看板 / "
-                 + $"{HotKeyService.CaptureHotKey} 截图 / {HotKeyService.RepinHotKey} 再贴一张");
+        Log.Info("全局快捷键已注册：" + registered + "/7 — "
+                 + services.HotKeys.TextOf("newTodo") + " 新建待办 / "
+                 + services.HotKeys.TextOf("toggleBoards") + " 显示隐藏 / "
+                 + services.HotKeys.TextOf("lockActive") + " 锁定看板 / "
+                 + services.HotKeys.TextOf("snip") + " 截图 / "
+                 + services.HotKeys.TextOf("pinAgain") + " 再贴一张 / "
+                 + services.HotKeys.TextOf("recordGif") + " 录 GIF / "
+                 + services.HotKeys.TextOf("stopRecord") + " 停止录制");
+        foreach (var failed in services.HotKeys.FailedActions)
+        {
+            Log.Warn("[hotkey] " + failed);
+        }
     }
 
     /// <summary>--demo：种一份示例数据，方便在没有真实数据时看效果。</summary>

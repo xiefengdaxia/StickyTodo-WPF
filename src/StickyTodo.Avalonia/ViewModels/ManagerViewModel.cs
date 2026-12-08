@@ -144,7 +144,7 @@ public partial class ManagerViewModel : ObservableObject
         Loc.T(_entitlement.Tier == PlanTier.Lifetime ? "entitlement.lifetime" : "entitlement.free");
 
     public string FooterHint =>
-        Loc.F("manager.footerHint", HotKeyService.NewTodoHotKey);
+        Loc.F("manager.footerHint", _settings.HotKeyNewTodo);
 
     /// <summary>看板区的显示形式：false=列表行，true=图标网格（构造时从设置恢复，切换后写回）。</summary>
     [ObservableProperty]

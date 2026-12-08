@@ -301,7 +301,7 @@ public sealed class TrayService : IDisposable
         _boardsMenu = new NativeMenu();
         menu.Add(new NativeMenuItem { Header = Loc.T("tray.boards"), Menu = _boardsMenu });
 
-        menu.Add(Item(Loc.T("tray.toggleAll") + "  " + HotKeyService.ToggleBoardsHotKey,
+        menu.Add(Item(Loc.T("tray.toggleAll") + "  " + _services.HotKeys.TextOf("toggleBoards"),
             () => _windows.ToggleBoardsVisibility()));
 
         // 换显示器 / 改分辨率后窗口跑到屏幕外时，一键收回当前屏幕右上角
@@ -444,7 +444,7 @@ public sealed class TrayService : IDisposable
 
         items.Add(boards);
 
-        items.Add(MenuItem(Loc.T("tray.toggleAll") + "  " + HotKeyService.ToggleBoardsHotKey,
+        items.Add(MenuItem(Loc.T("tray.toggleAll") + "  " + _services.HotKeys.TextOf("toggleBoards"),
             () => _windows.ToggleBoardsVisibility()));
 
         items.Add(MenuItem(Loc.T("tray.resetWindows"), ResetWindows));

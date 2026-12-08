@@ -283,24 +283,55 @@
 
           <Border Classes="card" Margin="0,0,0,14">
             <StackPanel>
+              <TextBlock Text="{loc:Loc settings.scHint}" Classes="caption" Margin="0,0,0,10" TextWrapping="Wrap" />
+
               <Grid Margin="0,0,0,9" ColumnDefinitions="*,Auto">
-                <TextBlock Text="{loc:Loc settings.scNewTodo}" FontSize="12.5" Foreground="{DynamicResource Brush.Ink}" />
-                <Border Grid.Column="1" Background="{DynamicResource Brush.AccentSoft}" CornerRadius="6" Padding="8,2">
-                  <TextBlock Text="{Binding ShortcutNewTodo}" FontSize="11" Foreground="{DynamicResource Brush.Accent}" />
-                </Border>
+                <TextBlock Text="{loc:Loc settings.scNewTodo}" FontSize="12.5" Foreground="{DynamicResource Brush.Ink}" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Content="{Binding ShortcutNewTodo}" Tag="newTodo" Click="Shortcut_Click"
+                        Background="{DynamicResource Brush.AccentSoft}" Foreground="{DynamicResource Brush.Accent}"
+                        BorderThickness="0" Padding="9,3" FontSize="11" MinWidth="82" HorizontalContentAlignment="Center" />
               </Grid>
               <Grid Margin="0,0,0,9" ColumnDefinitions="*,Auto">
-                <TextBlock Text="{loc:Loc settings.scToggle}" FontSize="12.5" Foreground="{DynamicResource Brush.Ink}" />
-                <Border Grid.Column="1" Background="{DynamicResource Brush.AccentSoft}" CornerRadius="6" Padding="8,2">
-                  <TextBlock Text="{Binding ShortcutToggleBoards}" FontSize="11" Foreground="{DynamicResource Brush.Accent}" />
-                </Border>
+                <TextBlock Text="{loc:Loc settings.scToggle}" FontSize="12.5" Foreground="{DynamicResource Brush.Ink}" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Content="{Binding ShortcutToggleBoards}" Tag="toggleBoards" Click="Shortcut_Click"
+                        Background="{DynamicResource Brush.AccentSoft}" Foreground="{DynamicResource Brush.Accent}"
+                        BorderThickness="0" Padding="9,3" FontSize="11" MinWidth="82" HorizontalContentAlignment="Center" />
+              </Grid>
+              <Grid Margin="0,0,0,9" ColumnDefinitions="*,Auto">
+                <TextBlock Text="{loc:Loc settings.scLock}" FontSize="12.5" Foreground="{DynamicResource Brush.Ink}" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Content="{Binding ShortcutLockActive}" Tag="lockActive" Click="Shortcut_Click"
+                        Background="{DynamicResource Brush.AccentSoft}" Foreground="{DynamicResource Brush.Accent}"
+                        BorderThickness="0" Padding="9,3" FontSize="11" MinWidth="82" HorizontalContentAlignment="Center" />
+              </Grid>
+              <Grid Margin="0,0,0,9" ColumnDefinitions="*,Auto">
+                <TextBlock Text="{loc:Loc settings.scSnip}" FontSize="12.5" Foreground="{DynamicResource Brush.Ink}" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Content="{Binding ShortcutSnip}" Tag="snip" Click="Shortcut_Click"
+                        Background="{DynamicResource Brush.AccentSoft}" Foreground="{DynamicResource Brush.Accent}"
+                        BorderThickness="0" Padding="9,3" FontSize="11" MinWidth="82" HorizontalContentAlignment="Center" />
+              </Grid>
+              <Grid Margin="0,0,0,9" ColumnDefinitions="*,Auto">
+                <TextBlock Text="{loc:Loc settings.scPinAgain}" FontSize="12.5" Foreground="{DynamicResource Brush.Ink}" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Content="{Binding ShortcutPinAgain}" Tag="pinAgain" Click="Shortcut_Click"
+                        Background="{DynamicResource Brush.AccentSoft}" Foreground="{DynamicResource Brush.Accent}"
+                        BorderThickness="0" Padding="9,3" FontSize="11" MinWidth="82" HorizontalContentAlignment="Center" />
+              </Grid>
+              <Grid Margin="0,0,0,9" ColumnDefinitions="*,Auto">
+                <TextBlock Text="{loc:Loc settings.scRecordGif}" FontSize="12.5" Foreground="{DynamicResource Brush.Ink}" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Content="{Binding ShortcutRecordGif}" Tag="recordGif" Click="Shortcut_Click"
+                        Background="{DynamicResource Brush.AccentSoft}" Foreground="{DynamicResource Brush.Accent}"
+                        BorderThickness="0" Padding="9,3" FontSize="11" MinWidth="82" HorizontalContentAlignment="Center" />
               </Grid>
               <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="{loc:Loc settings.scLock}" FontSize="12.5" Foreground="{DynamicResource Brush.Ink}" />
-                <Border Grid.Column="1" Background="{DynamicResource Brush.AccentSoft}" CornerRadius="6" Padding="8,2">
-                  <TextBlock Text="{Binding ShortcutLockActive}" FontSize="11" Foreground="{DynamicResource Brush.Accent}" />
-                </Border>
+                <TextBlock Text="{loc:Loc settings.scStopRecord}" FontSize="12.5" Foreground="{DynamicResource Brush.Ink}" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Content="{Binding ShortcutStopRecord}" Tag="stopRecord" Click="Shortcut_Click"
+                        Background="{DynamicResource Brush.AccentSoft}" Foreground="{DynamicResource Brush.Accent}"
+                        BorderThickness="0" Padding="9,3" FontSize="11" MinWidth="82" HorizontalContentAlignment="Center" />
               </Grid>
+
+              <TextBlock Text="{Binding ShortcutError}" Foreground="#C0392B" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" />
+              <Button Content="{loc:Loc settings.scReset}" Click="ShortcutReset_Click"
+                      Background="Transparent" Foreground="{DynamicResource Brush.Accent}"
+                      BorderThickness="0" Padding="0" HorizontalAlignment="Left" Margin="0,4,0,0" FontSize="11" />
             </StackPanel>
           </Border>
 

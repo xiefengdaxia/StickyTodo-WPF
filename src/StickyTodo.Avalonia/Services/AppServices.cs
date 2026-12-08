@@ -42,7 +42,7 @@ public sealed class AppServices : IDisposable
 
         PomodoroEngine = new PomodoroEngine();
         Windows = new WindowManager(Todos, Settings, Skin, TokenProvider, Weather, WeatherCache);
-        HotKeys = new HotKeyService();
+        HotKeys = new HotKeyService(Settings);
         Pin = new PinManager();
         Reminders = new ReminderPump(Todos);
         EyeCare = new EyeCareFilter(Settings, () => Manager);
@@ -66,7 +66,7 @@ public sealed class AppServices : IDisposable
         Mcp.ApplyFromSettings();
 
         ManagerViewModel = new ManagerViewModel(Todos, Settings, Entitlement);
-        SettingsViewModel = new SettingsViewModel(Skin, Settings, Todos, Entitlement, Windows, AutoStart, Localization, EyeCare, EyeGamma, Mcp);
+        SettingsViewModel = new SettingsViewModel(Skin, Settings, Todos, Entitlement, Windows, AutoStart, Localization, EyeCare, EyeGamma, Mcp, HotKeys);
         PomodoroViewModel = new PomodoroViewModel(Settings, PomodoroEngine);
 
         Updates = new GitHubUpdateChecker();

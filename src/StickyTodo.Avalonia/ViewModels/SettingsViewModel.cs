@@ -26,6 +26,7 @@ public partial class SettingsViewModel : ObservableObject
     private readonly EyeCareFilter _eyeCare;
     private readonly EyeGammaService _eyeGamma;
     private readonly StickyTodo.Mcp.McpService _mcp;
+    private readonly HotKeyService _hotKeys;
 
     private bool _suppressSync;
     private bool _suppressEyeSync;
@@ -41,7 +42,8 @@ public partial class SettingsViewModel : ObservableObject
         LocalizationService localization,
         EyeCareFilter eyeCare,
         EyeGammaService eyeGamma,
-        StickyTodo.Mcp.McpService mcp)
+        StickyTodo.Mcp.McpService mcp,
+        HotKeyService hotKeys)
     {
         _skin = skin;
         _settings = settings;
@@ -53,6 +55,7 @@ public partial class SettingsViewModel : ObservableObject
         _eyeCare = eyeCare;
         _eyeGamma = eyeGamma;
         _mcp = mcp;
+        _hotKeys = hotKeys;
 
         BuildSkinOptions();
         BuildLanguageOptions();
@@ -123,11 +126,121 @@ public partial class SettingsViewModel : ObservableObject
 
     public string DataPathText => AppPaths.DataDirectory;
 
-    public string ShortcutNewTodo => HotKeyService.NewTodoHotKey;
+    public string ShortcutNewTodo => _hotKeys.TextOf("newTodo");
 
-    public string ShortcutToggleBoards => HotKeyService.ToggleBoardsHotKey;
+    public string ShortcutToggleBoards => _hotKeys.TextOf("toggleBoards");
 
-    public string ShortcutLockActive => HotKeyService.LockActiveHotKey;
+    public string ShortcutLockActive => _hotKeys.TextOf("lockActive");
+
+    public string ShortcutSnip => _hotKeys.TextOf("snip");
+
+    public string ShortcutPinAgain => _hotKeys.TextOf("pinAgain");
+
+    public string ShortcutRecordGif => _hotKeys.TextOf("recordGif");
+
+    public string ShortcutStopRecord => _hotKeys.TextOf("stopRecord");
+
+    /// <summary>快捷键的提示/错误（无效、重复、注册失败），空 = 没消息。</summary>
+    [ObservableProperty]
+    private string? _shortcutError;
+
+    /// <summary>进入「等待按键」时的提示（同时把全局热键挂起，免得按 F2 真的开录）。</summary>
+    public void ShowCapturePrompt()
+    {
+        ShortcutError = Loc.T("settings.scPress");
+        _hotKeys.Suspend();
+    }
+
+    /// <summary>取消捕获 / 窗口关闭：恢复热键注册并清掉提示。</summary>
+    public void EndCapture()
+    {
+        ShortcutError = null;
+        _hotKeys.Reload();
+    }
+
+    /// <summary>捕获到不支持的键时给个明确提示。</summary>
+    public void ShowShortcutError(string text) => ShortcutError = text;
+
+    /// <summary>设置一个快捷键。格式非法、与其它动作重复、被别的程序占用都会写进 ShortcutError。</summary>
+    public bool SetShortcut(string action, string text)
+    {
+        if (!HotKeyGesture.TryParse(text, out var gesture))
+        {
+            ShortcutError = Loc.F("settings.scInvalid", text);
+            return false;
+        }
+
+        foreach (var (otherAction, otherText) in ShortcutPairs())
+        {
+            if (!string.Equals(otherAction, action, StringComparison.Ordinal) &&
+                string.Equals(otherText, gesture.Text, StringComparison.OrdinalIgnoreCase))
+            {
+                ShortcutError = Loc.F("settings.scDuplicate", gesture.Text);
+                return false;
+            }
+        }
+
+        switch (action)
+        {
+            case "newTodo": _settings.HotKeyNewTodo = gesture.Text; break;
+            case "toggleBoards": _settings.HotKeyToggleBoards = gesture.Text; break;
+            case "lockActive": _settings.HotKeyLockActive = gesture.Text; break;
+            case "snip": _settings.HotKeySnip = gesture.Text; break;
+            case "pinAgain": _settings.HotKeyPinAgain = gesture.Text; break;
+            case "recordGif": _settings.HotKeyRecordGif = gesture.Text; break;
+            case "stopRecord": _settings.HotKeyStopRecord = gesture.Text; break;
+            default: return false;
+        }
+
+        RefreshShortcuts();
+        _hotKeys.Reload();
+
+        ShortcutError = _hotKeys.FailedActions.Count > 0
+            ? Loc.F("settings.scTaken", string.Join("；", _hotKeys.FailedActions))
+            : null;
+        return ShortcutError is null;
+    }
+
+    /// <summary>全部恢复默认。</summary>
+    public void ResetShortcuts()
+    {
+        _settings.HotKeyNewTodo = HotKeyGesture.Defaults.NewTodo;
+        _settings.HotKeyToggleBoards = HotKeyGesture.Defaults.ToggleBoards;
+        _settings.HotKeyLockActive = HotKeyGesture.Defaults.LockActive;
+        _settings.HotKeySnip = HotKeyGesture.Defaults.Snip;
+        _settings.HotKeyPinAgain = HotKeyGesture.Defaults.PinAgain;
+        _settings.HotKeyRecordGif = HotKeyGesture.Defaults.RecordGif;
+        _settings.HotKeyStopRecord = HotKeyGesture.Defaults.StopRecord;
+
+        RefreshShortcuts();
+        _hotKeys.Reload();
+        ShortcutError = _hotKeys.FailedActions.Count > 0
+            ? Loc.F("settings.scTaken", string.Join("；", _hotKeys.FailedActions))
+            : null;
+    }
+
+    /// <summary>快捷键被外部（托盘/直接改设置）改了之后刷新界面。</summary>
+    public void RefreshShortcuts()
+    {
+        OnPropertyChanged(nameof(ShortcutNewTodo));
+        OnPropertyChanged(nameof(ShortcutToggleBoards));
+        OnPropertyChanged(nameof(ShortcutLockActive));
+        OnPropertyChanged(nameof(ShortcutSnip));
+        OnPropertyChanged(nameof(ShortcutPinAgain));
+        OnPropertyChanged(nameof(ShortcutRecordGif));
+        OnPropertyChanged(nameof(ShortcutStopRecord));
+    }
+
+    private IEnumerable<(string Action, string Text)> ShortcutPairs()
+    {
+        yield return ("newTodo", _settings.HotKeyNewTodo);
+        yield return ("toggleBoards", _settings.HotKeyToggleBoards);
+        yield return ("lockActive", _settings.HotKeyLockActive);
+        yield return ("snip", _settings.HotKeySnip);
+        yield return ("pinAgain", _settings.HotKeyPinAgain);
+        yield return ("recordGif", _settings.HotKeyRecordGif);
+        yield return ("stopRecord", _settings.HotKeyStopRecord);
+    }
 
     /// <summary>背景透明度，0-100 的百分比（滑块绑定）。</summary>
     [ObservableProperty]
