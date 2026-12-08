@@ -43,6 +43,7 @@ public sealed class AppServices : IDisposable
         PomodoroEngine = new PomodoroEngine();
         Windows = new WindowManager(Todos, Settings, Skin, TokenProvider, Weather, WeatherCache);
         HotKeys = new HotKeyService();
+        Pin = new PinManager();
         Reminders = new ReminderPump(Todos);
         EyeCare = new EyeCareFilter(Settings, () => Manager);
         EyeGamma = new EyeGammaService(Settings);
@@ -99,6 +100,9 @@ public sealed class AppServices : IDisposable
     public WindowManager Windows { get; }
 
     public HotKeyService HotKeys { get; }
+
+    /// <summary>截图 / 贴图（F1 / F3）。</summary>
+    public PinManager Pin { get; }
 
     public ReminderPump Reminders { get; }
 

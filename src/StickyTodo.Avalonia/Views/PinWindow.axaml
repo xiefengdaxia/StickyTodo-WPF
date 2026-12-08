@@ -1,0 +1,25 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="StickyTodo.Notes.Views.PinWindow"
+        Title="贴图"
+        SystemDecorations="None"
+        CanResize="False"
+        ShowInTaskbar="False"
+        Topmost="True"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent"
+        FontFamily="Microsoft YaHei UI, Segoe UI"
+        UseLayoutRounding="True">
+
+  <Border Name="Frame" Background="Transparent" BorderBrush="#40000000" BorderThickness="1"
+          CornerRadius="6" ClipToBounds="True">
+    <Grid>
+      <Image Name="Shot" Stretch="Fill" />
+      <Button Name="CloseButton" Content="✕"
+              HorizontalAlignment="Right" VerticalAlignment="Top"
+              Margin="4" Padding="6,0" MinWidth="0" MinHeight="0"
+              Background="#99000000" Foreground="#FFFFFFFF" BorderThickness="0"
+              FontSize="12" Click="Close_Click" />
+    </Grid>
+  </Border>
+</Window>

@@ -124,7 +124,7 @@ TODO / Done 视图切换：
 
 **[⬇ 下载最新版 StickyTodo-x.x.x-win-x64-portable.zip](https://github.com/xiefengdaxia/StickyTodo-WPF/releases/latest)**
 
-解压后双击 `StickyTodo.exe` 即可，**单文件 70 MB，内含 .NET 8 运行时，零依赖**。
+解压后双击 `StickyTodo.exe` 即可，**单文件约 77 MB，内含 .NET 8 运行时，零依赖**。
 
 - 压缩包里带了 `portable.marker`，所以数据（`sticky.db` + 日志）存在 exe 旁边的 `data\` 里 —— **拷走整个文件夹就能带走全部数据**，适合放 U 盘
 - 删掉 `portable.marker` 就切回常规模式（数据存到 `%LOCALAPPDATA%\StickyTodo`）
@@ -180,6 +180,8 @@ publish-avalonia/
 > **Win7 上的已知限制**：Win7 只能用 `RedirectionSurface` 合成，**不支持窗口透明**，所以便签会以直角、不透明外观显示（Win8+ 保持圆角与半透明）。
 
 细节、兼容设置、Avalonia 移植踩坑记录与 Win7 前置补丁见 **[docs/avalonia-win7.md](docs/avalonia-win7.md)**。
+
+**移植进度**：核心看板、MCP 自定义看板、截图框选 / 贴图 / 提取文字已在 Avalonia 版对齐；滚动长截图、GIF 录屏、自定义快捷键与 F10 仍在移植中。
 
 
 ---
@@ -430,6 +432,7 @@ dotnet run --project tools/IconGen -c Release -- src/StickyTodo.App/Assets/stick
 - `F1` 抓全屏 → 拖拽框选 → 浮动工具条：**画笔（1–16 px 可调）/ 直线 / 矩形 / 文字 / 5 种颜色 / 撤销**，`Esc` 取消、`Enter` 或「贴图」贴到桌面
 - **选区可调整**：拖四个角改大小、按住选区中间平移（和微信截图一致）；**双击 = 直接截图**（选区内或选区外都行，同工具条的「截图」）
 - **长截图**：框好区域后点工具条「长图」（或 `Ctrl+L`），慢慢往下滚页面，完成时按帧间重叠自动拼成一张长图（最多 30000 px），贴到桌面并进剪贴板
+- **提取文字**：工具条点「提取文字」（或 Ctrl+T），内置 PP-OCRv6 Tiny（纯 C#、中英文）识别选区文字并放进剪贴板；关掉遮罩后直接粘贴
 - 工具条只在选区所在的那块屏里摆，多屏拼接时不会跑进没有像素的空隙被切掉
 - 标注坐标按截图的**原生像素**合成，贴出来的图不会因为 DPI 缩放而模糊
 - 贴图是独立小窗：**默认置顶**，右键可切置顶 / **锁定（鼠标穿透）** / 原始大小 / 复制图片 / 另存为 / 关闭；双击或按 **Esc** 关闭

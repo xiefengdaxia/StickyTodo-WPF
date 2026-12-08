@@ -72,4 +72,12 @@
     <PackageReference Include="Serilog.Sinks.File" Version="6.0.0" />
   </ItemGroup>
 
+  <!-- 截图「提取文字」：纯 C# 的 PP-OCRv6 Tiny 推理（中英文），不依赖原生 OCR 库 -->
+  <ItemGroup>
+    <PackageReference Include="Sdcb.SimdPaddleOCR" Version="2.2.0" />
+    <PackageReference Include="Sdcb.SimdPaddleOCR.ModelProvider" Version="1.0.0" />
+    <PackageReference Include="Sdcb.SimdPaddleOCR.Models.TextLineOrientation" Version="1.0.0" />
+    <PackageReference Include="Sdcb.SimdPaddleOCR.Models.ChineseV6Tiny" Version="1.0.1" />
+  </ItemGroup>
+
 </Project>

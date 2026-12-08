@@ -91,6 +91,7 @@ TODO / Done 보기 전환:
 ![사분면](artifacts/board-quadrant.png)
 
 스크린샷과 붙이기(F1로 화면을 잡고 영역 선택 → 펜／직선／사각형／텍스트. 붙인 이미지는 항상 위·클릭 통과 잠금·휠로 비율 유지 확대):
+- **텍스트 추출**: 도구 모음의 「提取文字」(또는 Ctrl+T)를 누르면 내장 PP-OCRv6 Tiny(순수 C#, 중·영문)가 선택 영역의 글자를 인식해 클립보드에 넣습니다. 오버레이를 닫은 뒤 바로 붙여넣으면 됩니다
 
 | 캡처 화면(선택 영역은 밝게, 도구 모음은 그 아래) | 붙인 이미지(어디로든 드래그, Esc로 닫기) |
 |---|---|
@@ -126,7 +127,7 @@ GIF 녹화(F2)는 **스크린샷과 별개의 흐름**입니다. 먼저 설정 �
 
 **[⬇ 최신 StickyTodo-x.x.x-win-x64-portable.zip 다운로드](https://github.com/xiefengdaxia/StickyTodo-WPF/releases/latest)**
 
-압축을 풀고 `StickyTodo.exe`를 더블클릭하면 끝. **.NET 8 런타임이 포함된 70MB 단일 exe, 의존성 없음**.
+압축을 풀고 `StickyTodo.exe`를 더블클릭하면 끝. **.NET 8 런타임이 포함된 약 77MB 단일 exe, 의존성 없음**.
 
 - 압축 파일에 `portable.marker`가 들어 있어 데이터(`sticky.db`와 로그)가 exe 옆 `data\` 폴더에 저장됩니다 —— **폴더째 복사하면 데이터도 함께 이동**하므로 USB 메모리에 적합
 - `portable.marker`를 삭제하면 일반 모드(`%LOCALAPPDATA%\StickyTodo`)로 돌아갑니다
@@ -145,6 +146,8 @@ GIF 녹화(F2)는 **스크린샷과 별개의 흐름**입니다. 먼저 설정 �
 | 권한 | 일반 사용자 권한으로 충분. **관리자 권한 불필요**(자동 시작은 HKCU만 기록) |
 
 미지원: Windows 7/8/8.1(.NET 8과 WPF의 새 DPI API 미지원), 32비트 시스템, Linux/macOS.
+
+**이식 진도**: 핵심 보드, MCP 사용자 정의 보드, 스크린샷 영역 선택/붙이기/텍스트 추출은 Avalonia 버전에서 정렬되었습니다. 긴 스크린샷, GIF 녹화, 사용자 정의 단축키와 F10은 아직 이식 중입니다.
 
 **임시 폴더 관련**: 단일 파일 빌드는 첫 실행 시 네이티브 라이브러리(wpfgfx_cor3.dll, e_sqlite3.dll 등 약 10MB)를 %TEMP%\.net\StickyTodo\ 에 압축 해제합니다. 따라서 %TEMP%가 쓰기 가능해야 하며, 임시 폴더 정책이 매우 엄격한 환경에서는 실행되지 않습니다. 압축 해제를 피하려면 PublishSingleFile을 제거한 폴더형 자체 포함 게시를 사용하세요.
 

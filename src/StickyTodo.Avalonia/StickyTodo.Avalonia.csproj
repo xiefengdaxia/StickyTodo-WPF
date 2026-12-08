@@ -30,6 +30,11 @@
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
     <!-- MCP 的 take_screenshot 工具走 GDI 抓屏；Avalonia 版没开 UseWindowsForms，这里单独引 -->
     <PackageReference Include="System.Drawing.Common" Version="6.0.0" />
+    <!-- 截图「提取文字」：纯 C# 的 PP-OCRv6 Tiny 推理（中英文） -->
+    <PackageReference Include="Sdcb.SimdPaddleOCR" Version="2.2.0" />
+    <PackageReference Include="Sdcb.SimdPaddleOCR.ModelProvider" Version="1.0.0" />
+    <PackageReference Include="Sdcb.SimdPaddleOCR.Models.TextLineOrientation" Version="1.0.0" />
+    <PackageReference Include="Sdcb.SimdPaddleOCR.Models.ChineseV6Tiny" Version="1.0.1" />
   </ItemGroup>
 
   <ItemGroup>

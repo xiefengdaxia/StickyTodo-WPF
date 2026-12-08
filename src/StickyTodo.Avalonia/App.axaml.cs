@@ -614,12 +614,15 @@ public partial class App : Application
     private static void AttachHotKeys(AppServices services)
     {
         services.HotKeys.Attach(
-            onNewTodo: services.Windows.OpenDefaultBoardForNewTodo,
-            onToggleBoards: services.Windows.ToggleBoardsVisibility,
-            onLockActive: () => services.Windows.ToggleActiveLock());
+            onNewTodo: () => Dispatcher.UIThread.Post(services.Windows.OpenDefaultBoardForNewTodo),
+            onToggleBoards: () => Dispatcher.UIThread.Post(services.Windows.ToggleBoardsVisibility),
+            onLockActive: () => Dispatcher.UIThread.Post(() => services.Windows.ToggleActiveLock()),
+            onCapture: () => Dispatcher.UIThread.Post(() => _ = services.Pin.CaptureAndPinAsync()),
+            onRepin: () => Dispatcher.UIThread.Post(services.Pin.PinLast));
 
         Log.Info($"全局快捷键已注册：{HotKeyService.NewTodoHotKey} 新建待办 / "
-                 + $"{HotKeyService.ToggleBoardsHotKey} 显示隐藏 / {HotKeyService.LockActiveHotKey} 锁定当前看板");
+                 + $"{HotKeyService.ToggleBoardsHotKey} 显示隐藏 / {HotKeyService.LockActiveHotKey} 锁定当前看板 / "
+                 + $"{HotKeyService.CaptureHotKey} 截图 / {HotKeyService.RepinHotKey} 再贴一张");
     }
 
     /// <summary>--demo：种一份示例数据，方便在没有真实数据时看效果。</summary>

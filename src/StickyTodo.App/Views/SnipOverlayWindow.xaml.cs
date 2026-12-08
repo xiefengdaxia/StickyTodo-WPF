@@ -714,6 +714,93 @@ public partial class SnipOverlayWindow : Window
 
     private void Copy_Click(object sender, RoutedEventArgs e) => CopyOnly();
 
+    private void Ocr_Click(object sender, RoutedEventArgs e) => _ = OcrAsync();
+
+    /// <summary>复制文字：剪贴板偶发被占，退让重试几次（和图片复制同一个坑）。</summary>
+    private static void SetTextToClipboard(string text)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                Clipboard.SetText(text);
+                return;
+            }
+            catch (Exception)
+            {
+                if (attempt >= 10)
+                {
+                    throw;
+                }
+
+                System.Threading.Thread.Sleep(100);
+            }
+        }
+    }
+
+    /// <summary>正在识别：按钮禁用，避免重复点或识别中途再拖选区。</summary>
+    private bool _ocrBusy;
+
+    /// <summary>
+    /// 工具栏「提取文字」：把当前选区（不带标注）交给 PP-OCRv6 Tiny，
+    /// 认出来的文字进剪贴板后关掉遮罩。识别在后台线程跑，UI 不会冻。
+    /// </summary>
+    private async Task OcrAsync()
+    {
+        if (_ocrBusy || !_hasSelection || _selection.Width < 1 || _selection.Height < 1)
+        {
+            return;
+        }
+
+        _ocrBusy = true;
+        var oldContent = OcrButton.Content;
+        OcrButton.IsEnabled = false;
+        OcrButton.Content = "识别中";
+        Hint.Text = "正在识别文字…";
+        Hint.Visibility = Visibility.Visible;
+
+        try
+        {
+            var sx = ScaleX;
+            var sy = ScaleY;
+            var pxX = (int)Math.Round(_selection.X * sx);
+            var pxY = (int)Math.Round(_selection.Y * sy);
+            var pxW = Math.Max(1, (int)Math.Round(_selection.Width * sx));
+            var pxH = Math.Max(1, (int)Math.Round(_selection.Height * sy));
+
+            var crop = Services.ScreenCaptureService.Crop(
+                _screenshot, new Int32Rect(pxX, pxY, pxW, pxH));
+
+            var text = await Services.OcrService.RecognizeAsync(crop);
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                Hint.Text = "选区内没认到文字，换一块区域再试";
+                return;
+            }
+
+            SetTextToClipboard(text);
+
+            Hint.Text = $"已识别 {text.Length} 字，已复制到剪贴板（关掉遮罩后可粘贴）";
+
+            // 留一小会让人看见结果，再像「截图」一样收尾（Result 为空 → 不贴图）
+            await Task.Delay(650);
+
+            Result = null;
+            DialogResult = true;
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Warning(ex, "[ocr] 提取文字失败");
+            Hint.Text = "识别失败：" + (ex.Message.Length > 48 ? ex.Message[..48] : ex.Message);
+        }
+        finally
+        {
+            OcrButton.IsEnabled = true;
+            OcrButton.Content = oldContent;
+            _ocrBusy = false;
+        }
+    }
+
     private void LongShot_Click(object sender, RoutedEventArgs e) => StartLongShot();
 
     /// <summary>
@@ -943,6 +1030,11 @@ public partial class SnipOverlayWindow : Window
 
             case Key.C when Keyboard.Modifiers == ModifierKeys.Control:
                 CopyOnly();
+                e.Handled = true;
+                break;
+
+            case Key.T when Keyboard.Modifiers == ModifierKeys.Control:
+                _ = OcrAsync();
                 e.Handled = true;
                 break;
 

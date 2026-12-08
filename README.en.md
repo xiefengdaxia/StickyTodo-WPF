@@ -91,6 +91,7 @@ Four-quadrant view (the ▦ button at the bottom switches list ⇄ quadrants; dr
 ![Four quadrants](artifacts/board-quadrant.png)
 
 Screenshot and pin (F1 to capture, then pen / line / rectangle / text; a pin can stay on top, lock with click-through, and zoom with the wheel):
+- **Extract text**: click “提取文字” on the toolbar (or Ctrl+T); the built-in PP-OCRv6 Tiny (pure C#, Chinese + English) recognizes the selected region and puts the text on the clipboard.
 
 | Capture overlay (the selection stays bright, the toolbar floats below it) | Pinned image (drag anywhere, Esc closes) |
 |---|---|
@@ -126,7 +127,7 @@ Don't want to install the .NET runtime? Grab the portable build:
 
 **[⬇ Download the latest StickyTodo-x.x.x-win-x64-portable.zip](https://github.com/xiefengdaxia/StickyTodo-WPF/releases/latest)**
 
-Unzip and double-click `StickyTodo.exe` — **a single 70 MB exe with the .NET 8 runtime bundled, zero dependencies**.
+Unzip and double-click `StickyTodo.exe` — **a single ~77 MB exe with the .NET 8 runtime bundled, zero dependencies**.
 
 - The archive ships with `portable.marker`, so data (`sticky.db` and logs) lives in a `data\` folder next to the exe — **copy the whole folder to carry all your data**, perfect for a USB stick
 - Delete `portable.marker` to fall back to normal mode (data in `%LOCALAPPDATA%\StickyTodo`)
@@ -145,6 +146,8 @@ Unzip and double-click `StickyTodo.exe` — **a single 70 MB exe with the .NET 8
 | Privileges | Standard user; **no admin rights needed** (autostart writes HKCU only) |
 
 Not supported: Windows 7/8/8.1 (.NET 8 and WPF's new DPI APIs are unsupported there), 32-bit systems, Linux/macOS.
+
+**Port parity**: core boards, MCP custom boards, screenshot pick / pin / text extraction are aligned in the Avalonia build; long screenshots, GIF recording, custom hotkeys and F10 are still in progress.
 
 **About the temp folder**: the single-file build extracts its native libraries (wpfgfx_cor3.dll, e_sqlite3.dll, ~10 MB total) to %TEMP%\.net\StickyTodo\ on first run. %TEMP% must therefore be writable; very restrictive enterprise temp policies will prevent startup. If you need zero extraction, use a directory-based self-contained publish (drop PublishSingleFile) at the cost of a folder with dozens of files.
 
