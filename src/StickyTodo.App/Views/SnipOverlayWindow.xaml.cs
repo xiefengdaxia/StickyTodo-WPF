@@ -716,26 +716,27 @@ public partial class SnipOverlayWindow : Window
 
     private void Ocr_Click(object sender, RoutedEventArgs e) => _ = OcrAsync();
 
-    /// <summary>复制文字：剪贴板偶发被占，退让重试几次（和图片复制同一个坑）。</summary>
-    private static void SetTextToClipboard(string text)
+    /// <summary>
+    /// 复制文字：先走 TextClipboard（WPF → Win32 两条路都带退让）；还不行就换一条
+    /// 新的 STA 线程再试，绕开本线程可能残留的 OLE 剪贴板状态。
+    /// </summary>
+    private static bool SetTextToClipboard(string text)
     {
-        for (var attempt = 0; ; attempt++)
+        if (Services.TextClipboard.SetText(text))
         {
-            try
-            {
-                Clipboard.SetText(text);
-                return;
-            }
-            catch (Exception)
-            {
-                if (attempt >= 10)
-                {
-                    throw;
-                }
-
-                System.Threading.Thread.Sleep(100);
-            }
+            return true;
         }
+
+        var copied = false;
+        var thread = new Thread(() => copied = Services.TextClipboard.SetText(text))
+        {
+            IsBackground = true,
+            Name = "StickyTodo.Clipboard",
+        };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+
+        return thread.Join(4000) && copied;
     }
 
     /// <summary>正在识别：按钮禁用，避免重复点或识别中途再拖选区。</summary>
@@ -778,7 +779,11 @@ public partial class SnipOverlayWindow : Window
                 return;
             }
 
-            SetTextToClipboard(text);
+            if (!SetTextToClipboard(text))
+            {
+                Hint.Text = $"已识别 {text.Length} 字，但剪贴板被其它程序占用；稍后点「提取文字」或按 Ctrl+T 重试";
+                return;
+            }
 
             Hint.Text = $"已识别 {text.Length} 字，已复制到剪贴板（关掉遮罩后可粘贴）";
 
@@ -1123,6 +1128,7 @@ public partial class SnipOverlayWindow : Window
     {
         var thread = new System.Threading.Thread(() =>
         {
+            Services.OleThread.Ensure();
             for (var attempt = 0; ; attempt++)
             {
                 try

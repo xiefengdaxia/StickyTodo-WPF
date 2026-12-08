@@ -412,7 +412,7 @@ public sealed class TrayService : IDisposable
             _menu?.Close();
             try
             {
-                System.Windows.Clipboard.SetText(_services.GetRequiredService<StickyTodo.Mcp.McpService>().BuildClientConfigSnippet());
+                TextClipboard.SetText(_services.GetRequiredService<StickyTodo.Mcp.McpService>().BuildClientConfigSnippet());
                 Notify(Loc.T("settings.mcpCopied"), "StickyTodo");
             }
             catch (Exception ex)

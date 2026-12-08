@@ -78,6 +78,7 @@ public static class GifClipboard
 
     private static void SetClipboard(byte[] gif, string? path, BitmapSource? preview)
     {
+        OleThread.Ensure();
         for (var attempt = 1; ; attempt++)
         {
             try

@@ -504,7 +504,7 @@ public partial class MemoBoardWindow : Window, IStickyWindow, IBoardDataRefresh
         {
             try
             {
-                Clipboard.SetText(text);
+                TextClipboard.SetText(text);
                 return true;
             }
             catch (Exception)

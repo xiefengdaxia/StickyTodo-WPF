@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Input;
+using StickyTodo.App.Services;
 using StickyTodo.Core.Localization;
 
 namespace StickyTodo.App.Views;
@@ -47,7 +48,7 @@ public partial class AiBoardGuideWindow : Window
         {
             try
             {
-                Clipboard.SetText(text);
+                TextClipboard.SetText(text);
                 return true;
             }
             catch (Exception)

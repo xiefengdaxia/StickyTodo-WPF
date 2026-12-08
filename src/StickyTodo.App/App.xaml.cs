@@ -38,6 +38,10 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
 
+        // OLE 剪贴板必须在使用前初始化（WPF 不会自动做）；没初始化时
+        // Clipboard.SetText 一律 CLIPBRD_E_CANT_OPEN，还会把剪贴板留成打不开的状态。
+        Services.OleThread.Ensure();
+
         // 启动耗时打点：日志里能看到每个阶段各花了多久（用户报「启动慢」时先看这个）
         var startupWatch = System.Diagnostics.Stopwatch.StartNew();
 
@@ -48,6 +52,17 @@ public partial class App : System.Windows.Application
         if (!e.Args.Contains("--hardware-render", StringComparer.OrdinalIgnoreCase))
         {
             RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+        }
+
+        // 剪贴板自检：--clip-probe 只测「本进程能不能打开剪贴板」，结果写到数据目录后退出
+        if (e.Args.Contains("--clip-probe", StringComparer.OrdinalIgnoreCase))
+        {
+            var probe = TextClipboard.Probe();
+            File.WriteAllText(
+                System.IO.Path.Combine(AppPaths.DataDirectory, "clip-probe.txt"),
+                probe);
+            Shutdown(0);
+            return;
         }
 
         // 所有命令行演示/回归入口都在 App.Demos.cs

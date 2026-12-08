@@ -565,24 +565,7 @@ public partial class TokenBoardViewModel : ObservableObject, IAppearanceHost, ID
     /// 写剪贴板。被其它程序（远程桌面、输入法、剪贴板管理器）瞬时占用时
     /// Clipboard.SetDataObject 会抛 ExternalException，这里重试到 3 次。
     /// </summary>
-    private static bool TrySetClipboardText(string text)
-    {
-        for (var attempt = 0; attempt < 3; attempt++)
-        {
-            try
-            {
-                System.Windows.Clipboard.SetText(text);
-                return true;
-            }
-            catch (Exception)
-            {
-                // 稍等一下再抢一次；System.Windows 没有 Sleep 的异步版本可用，UI 线程上短暂阻塞可接受
-                System.Threading.Thread.Sleep(60);
-            }
-        }
-
-        return false;
-    }
+    private static bool TrySetClipboardText(string text) => TextClipboard.SetText(text);
 
     /// <summary>组装复制文本。没有数据时返回空串。</summary>
     private string BuildCopyText()

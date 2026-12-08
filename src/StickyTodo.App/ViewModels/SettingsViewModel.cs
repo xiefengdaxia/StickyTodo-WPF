@@ -774,14 +774,14 @@ public partial class SettingsViewModel : ObservableObject
             RefreshMcpState();
         }
 
-        System.Windows.Clipboard.SetText(token);
+        TextClipboard.SetText(token);
         StatusText = Loc.T("settings.mcpCopied");
     }
 
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void CopyMcpConfig()
     {
-        System.Windows.Clipboard.SetText(McpConfigText);
+        TextClipboard.SetText(McpConfigText);
         StatusText = Loc.T("settings.mcpCopied");
     }
 }

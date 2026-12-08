@@ -186,6 +186,7 @@ public sealed class PinManager
     {
         var thread = new System.Threading.Thread(() =>
         {
+            OleThread.Ensure();
             for (var attempt = 0; ; attempt++)
             {
                 try
