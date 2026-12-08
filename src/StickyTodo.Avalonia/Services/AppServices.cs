@@ -44,6 +44,7 @@ public sealed class AppServices : IDisposable
         Windows = new WindowManager(Todos, Settings, Skin, TokenProvider, Weather, WeatherCache);
         HotKeys = new HotKeyService(Settings);
         Pin = new PinManager();
+        Gif = new GifRecordingService(Settings);
         Reminders = new ReminderPump(Todos);
         EyeCare = new EyeCareFilter(Settings, () => Manager);
         EyeGamma = new EyeGammaService(Settings);
@@ -103,6 +104,9 @@ public sealed class AppServices : IDisposable
 
     /// <summary>截图 / 贴图（F1 / F3）。</summary>
     public PinManager Pin { get; }
+
+    /// <summary>GIF 录屏（F4 开始/停止，F6 停止）。</summary>
+    public GifRecordingService Gif { get; }
 
     public ReminderPump Reminders { get; }
 

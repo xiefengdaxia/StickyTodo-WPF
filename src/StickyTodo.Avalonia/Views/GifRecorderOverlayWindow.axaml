@@ -1,0 +1,43 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:StickyTodo.Notes.Localization"
+        x:Class="StickyTodo.Notes.Views.GifRecorderOverlayWindow"
+        Title="GIF 录制"
+        Width="330"
+        Height="190"
+        SystemDecorations="None"
+        CanResize="False"
+        ShowInTaskbar="False"
+        Topmost="True"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent"
+        FontFamily="Microsoft YaHei UI, Segoe UI"
+        UseLayoutRounding="True">
+
+  <Border Name="Shell" Background="#F0202124" CornerRadius="10"
+          BorderBrush="#40FFFFFF" BorderThickness="1" Padding="14,12">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <StackPanel>
+        <TextBlock Text="{loc:Loc gif.title}" Foreground="#F0FFFFFF" FontSize="13" FontWeight="SemiBold" />
+        <TextBlock Name="DetailText" Text="{loc:Loc gif.waiting}" Foreground="#B0FFFFFF" FontSize="11"
+                   Margin="0,3,0,0" TextWrapping="Wrap" />
+      </StackPanel>
+
+      <StackPanel Grid.Row="1" VerticalAlignment="Center">
+        <TextBlock Name="TimerText" Text="00:00" Foreground="#FFFF6B6B" FontSize="30"
+                   FontWeight="Bold" HorizontalAlignment="Center" />
+        <TextBlock Name="FrameText" Text="" Foreground="#B0FFFFFF" FontSize="11"
+                   HorizontalAlignment="Center" />
+      </StackPanel>
+
+      <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button Name="StopButton" Content="{loc:Loc gif.stop}" Click="Stop_Click"
+                Background="#FFFF3A3A" Foreground="White" BorderThickness="0"
+                CornerRadius="6" Padding="12,4" FontSize="12" />
+        <Button Content="{loc:Loc gif.cancel}" Click="Cancel_Click" Margin="8,0,0,0"
+                Background="#26FFFFFF" Foreground="#F0FFFFFF" BorderThickness="0"
+                CornerRadius="6" Padding="12,4" FontSize="12" />
+      </StackPanel>
+    </Grid>
+  </Border>
+</Window>

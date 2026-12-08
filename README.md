@@ -181,7 +181,7 @@ publish-avalonia/
 
 细节、兼容设置、Avalonia 移植踩坑记录与 Win7 前置补丁见 **[docs/avalonia-win7.md](docs/avalonia-win7.md)**。
 
-**移植进度**：核心看板、MCP 自定义看板、截图框选 / 贴图 / 提取文字、自定义快捷键与 F10 已在 Avalonia 版对齐；滚动长截图、GIF 录屏、便签 Markdown/导出、AI 引导仍在移植中。
+**移植进度**：核心看板、MCP 自定义看板、截图框选 / 贴图 / 提取文字、滚动长截图、自定义快捷键与 F10、GIF 录屏、便签 Markdown 预览/导出已在 Avalonia 版对齐；AI 引导仍在移植中。
 
 
 ---

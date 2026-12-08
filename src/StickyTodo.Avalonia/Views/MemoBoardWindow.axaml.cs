@@ -128,6 +128,23 @@ private void ApplyLockInteraction()
 
     private void Appearance_Click(object? sender, RoutedEventArgs e) => ShowAppearanceMenu((Control)sender!);
 
+    private MemoPreviewWindow? _preview;
+
+    /// <summary>标题栏「预览」：打开 Markdown 预览窗（可导出 .md / .html / .txt）。</summary>
+    private void Preview_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_preview is { IsVisible: true })
+        {
+            _preview.Render(_viewModel.Content);
+            _preview.Activate();
+            return;
+        }
+
+        _preview = new MemoPreviewWindow(_viewModel.Content, _viewModel.BoardName);
+        _preview.Closed += (_, _) => _preview = null;
+        _preview.Show(this);
+    }
+
     private void OpenManager_Click(object? sender, RoutedEventArgs e) => App.Services?.ShowManager();
 
     private async void Close_Click(object? sender, RoutedEventArgs e)

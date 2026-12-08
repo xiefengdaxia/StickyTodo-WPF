@@ -625,7 +625,9 @@ public partial class App : Application
             onToggleBoards: () => Dispatcher.UIThread.Post(services.Windows.ToggleBoardsVisibility),
             onLockActive: () => Dispatcher.UIThread.Post(() => services.Windows.ToggleActiveLock()),
             onSnip: () => Dispatcher.UIThread.Post(() => _ = services.Pin.CaptureAndPinAsync()),
-            onPinAgain: () => Dispatcher.UIThread.Post(services.Pin.PinLast));
+            onPinAgain: () => Dispatcher.UIThread.Post(services.Pin.PinLast),
+            onRecordGif: () => Dispatcher.UIThread.Post(services.Gif.ToggleRecording),
+            onStopRecord: () => Dispatcher.UIThread.Post(() => _ = services.Gif.RequestStopAsync()));
 
         Log.Info("全局快捷键已注册：" + registered + "/7 — "
                  + services.HotKeys.TextOf("newTodo") + " 新建待办 / "

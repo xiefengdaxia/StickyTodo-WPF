@@ -147,7 +147,7 @@ Unzip and double-click `StickyTodo.exe` — **a single ~77 MB exe with the .NET 
 
 Not supported: Windows 7/8/8.1 (.NET 8 and WPF's new DPI APIs are unsupported there), 32-bit systems, Linux/macOS.
 
-**Port parity**: core boards, MCP custom boards, screenshot pick / pin / text extraction, custom hotkeys and F10 are aligned in the Avalonia build; long screenshots, GIF recording, note Markdown/export and the AI guide are still in progress.
+**Port parity**: core boards, MCP custom boards, screenshot pick / pin / text extraction, long screenshots, custom hotkeys and F10, GIF recording, note Markdown preview/export are aligned in the Avalonia build; the AI guide is still in progress.
 
 **About the temp folder**: the single-file build extracts its native libraries (wpfgfx_cor3.dll, e_sqlite3.dll, ~10 MB total) to %TEMP%\.net\StickyTodo\ on first run. %TEMP% must therefore be writable; very restrictive enterprise temp policies will prevent startup. If you need zero extraction, use a directory-based self-contained publish (drop PublishSingleFile) at the cost of a folder with dozens of files.
 

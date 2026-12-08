@@ -1,0 +1,35 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="StickyTodo.Notes.Views.GifRegionPickerWindow"
+        Title="录屏区域"
+        SystemDecorations="None"
+        CanResize="False"
+        ShowInTaskbar="False"
+        Topmost="True"
+        Background="#FF000000"
+        FontFamily="Microsoft YaHei UI, Segoe UI"
+        UseLayoutRounding="True">
+
+  <Grid Name="Root">
+    <Image Name="Backdrop" Stretch="Fill" Opacity="0.55" />
+
+    <Canvas>
+      <Border Name="SelectionBorder"
+              BorderBrush="#FFFF3A3A" BorderThickness="2"
+              IsVisible="False" />
+      <Border Name="SizeBadge"
+              Background="#CC000000" CornerRadius="4" Padding="6,2"
+              IsVisible="False" IsHitTestVisible="False">
+        <TextBlock Name="SizeText" Foreground="#FFFFFFFF" FontSize="11" />
+      </Border>
+    </Canvas>
+
+    <Border Background="#B3000000" CornerRadius="6" Padding="12,6"
+            HorizontalAlignment="Center" VerticalAlignment="Bottom"
+            Margin="0,0,0,40">
+      <TextBlock Name="HintText"
+                 Text="拖动框选区域 · 不拖 = 录制整屏 · Enter 确认 · Esc 取消"
+                 Foreground="#FFFFFFFF" FontSize="13" />
+    </Border>
+  </Grid>
+</Window>

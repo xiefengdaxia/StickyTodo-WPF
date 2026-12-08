@@ -56,6 +56,8 @@
             </Button>
             <Button Classes="chrome" Content="🎨" FontSize="11"
                     ToolTip.Tip="{loc:Loc chrome.appearance}" Click="Appearance_Click" />
+            <Button Classes="chrome" Content="预览" FontSize="10"
+                    ToolTip.Tip="Markdown 预览与导出（.md / .html / .txt）" Click="Preview_Click" />
             <Button Classes="chrome" Content="⋯" FontSize="13"
                     ToolTip.Tip="{loc:Loc chrome.manage}" Click="OpenManager_Click" />
             <Button Classes="chrome" Content="✕" FontSize="11"
