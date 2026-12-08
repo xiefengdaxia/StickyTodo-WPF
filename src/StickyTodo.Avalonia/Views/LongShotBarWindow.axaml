@@ -1,0 +1,47 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="StickyTodo.Notes.Views.LongShotBarWindow"
+        Title="长截图"
+        Width="392"
+        Height="66"
+        SystemDecorations="None"
+        CanResize="False"
+        ShowInTaskbar="False"
+        Topmost="True"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent"
+        FontFamily="Microsoft YaHei UI, Segoe UI"
+        UseLayoutRounding="True">
+
+  <Window.Styles>
+    <Style Selector="Button.bar">
+      <Setter Property="Background" Value="#26FFFFFF" />
+      <Setter Property="Foreground" Value="#FFFFFFFF" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="10,4" />
+      <Setter Property="Margin" Value="6,0,0,0" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="CornerRadius" Value="6" />
+    </Style>
+    <Style Selector="Button.bar.primary">
+      <Setter Property="Background" Value="#FF3FA9F5" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+  </Window.Styles>
+
+  <Border Background="#F0202124" CornerRadius="10" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="12,9">
+    <Grid ColumnDefinitions="*,Auto">
+      <StackPanel VerticalAlignment="Center">
+        <TextBlock Text="滚动页面继续截取" Foreground="#F0FFFFFF" FontSize="12.5" FontWeight="SemiBold" />
+        <TextBlock Name="Status" Text="正在等待滚动…" Foreground="#B0FFFFFF" FontSize="11" Margin="0,2,0,0" />
+      </StackPanel>
+
+      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+        <Button Classes="bar primary" Content="完成" Click="Done_Click"
+                ToolTip.Tip="停止并生成长图（Enter）" />
+        <Button Classes="bar" Content="取消" Click="Cancel_Click"
+                ToolTip.Tip="放弃这次长截图（Esc）" />
+      </StackPanel>
+    </Grid>
+  </Border>
+</Window>

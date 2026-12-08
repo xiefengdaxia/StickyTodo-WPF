@@ -47,6 +47,8 @@
                 ToolTip.Tip="贴到桌面（Enter）" />
         <Button Classes="snip" Content="提取文字" Click="Ocr_Click"
                 ToolTip.Tip="识别选区文字并复制到剪贴板（Ctrl+T）" />
+        <Button Classes="snip" Content="长图" Click="LongShot_Click"
+                ToolTip.Tip="滚动截长图：框好区域后点这里，慢慢往下滚，完成时自动拼成一张" />
         <Button Classes="snip" Content="取消" Click="Cancel_Click"
                 ToolTip.Tip="取消截图（Esc）" />
       </StackPanel>
