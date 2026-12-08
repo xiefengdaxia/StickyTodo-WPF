@@ -66,13 +66,21 @@ public sealed class GifRecordingService : IDisposable
         }
 
         LastRegion = regionPx;
-        await RecordAsync(regionPx, null);
+        await RecordAsync(regionPx, null, _settings.GifQuality);
     }
 
     private async Task RunAsync()
     {
         try
         {
+            // 1) 设置卡：区域/整屏、倒计时、清晰度
+            var setup = await new GifSetupWindow(_settings).ShowAsync();
+            if (setup is null)
+            {
+                return;
+            }
+
+            // 2) 抓屏给框选层（整屏模式下单击选屏，拖动仍可框区域）
             var png = await Task.Run(ScreenCaptureService.CaptureVirtualScreenPng);
             if (png is null)
             {
@@ -80,14 +88,21 @@ public sealed class GifRecordingService : IDisposable
                 return;
             }
 
-            var picker = new GifRegionPickerWindow(png);
+            var fullScreenMode = string.Equals(setup.Mode, AppSettingsService.GifModeFullScreen, StringComparison.OrdinalIgnoreCase);
+            var picker = new GifRegionPickerWindow(png, fullScreenMode);
             var picked = await picker.ShowAsync();
             if (picked is null)
             {
                 return;   // 取消
             }
 
-            await RecordAsync(picked.Region, picked.FullScreen ? "整屏录制" : null);
+            // 3) 倒计时（默认 3 秒，方便切窗口）
+            if (setup.Countdown)
+            {
+                await new GifCountdownWindow(picked.Region, 3).WaitAsync();
+            }
+
+            await RecordAsync(picked.Region, picked.FullScreen ? "整屏录制" : null, setup.Quality);
         }
         catch (Exception ex)
         {
@@ -95,12 +110,11 @@ public sealed class GifRecordingService : IDisposable
         }
     }
 
-    private async Task RecordAsync(Rectangle region, string? regionKind)
+    private async Task RecordAsync(Rectangle region, string? regionKind, string quality)
     {
         LastRegion = region;
 
         var recorder = new GifRecorder();
-        var quality = _settings.GifQuality;
         if (!recorder.Start(region, quality))
         {
             Log.Warn("[gif] 录制没能开始");
@@ -146,6 +160,9 @@ public sealed class GifRecordingService : IDisposable
         Log.Info("[gif] 已保存：" + path + "（" + gif.Length / 1024 + " KB）");
 
         GifClipboard.Publish(gif, path);
+
+        var toast = new ToastWindow("GIF 录屏", "已保存：" + path + "\n" + (gif.Length / 1024) + " KB，已复制到剪贴板");
+        toast.Show();
     }
 
     public void Dispose()

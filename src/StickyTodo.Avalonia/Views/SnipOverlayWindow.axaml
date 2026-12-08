@@ -24,6 +24,25 @@
       <Setter Property="Background" Value="#FF3FA9F5" />
       <Setter Property="BorderBrush" Value="#FF3FA9F5" />
     </Style>
+    <Style Selector="Button.tool">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#FFFFFFFF" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="8,4" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="Button.tool.active">
+      <Setter Property="Background" Value="#FF3FA9F5" />
+    </Style>
+    <Style Selector="Button.swatch">
+      <Setter Property="Width" Value="18" />
+      <Setter Property="Height" Value="18" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BorderBrush" Value="#66FFFFFF" />
+      <Setter Property="CornerRadius" Value="9" />
+    </Style>
   </Window.Styles>
 
   <Grid Name="Root">
@@ -35,6 +54,26 @@
       <Border Name="SelectionBorder"
               BorderBrush="#FF3FA9F5" BorderThickness="2"
               IsVisible="False" />
+
+      <Border Name="HandleTL" Tag="tl" Width="10" Height="10" Background="White"
+              BorderBrush="#FF3FA9F5" BorderThickness="1.5" CornerRadius="2"
+              Cursor="TopLeftCorner" IsVisible="False"
+              PointerPressed="Handle_PointerPressed" />
+      <Border Name="HandleTR" Tag="tr" Width="10" Height="10" Background="White"
+              BorderBrush="#FF3FA9F5" BorderThickness="1.5" CornerRadius="2"
+              Cursor="TopRightCorner" IsVisible="False"
+              PointerPressed="Handle_PointerPressed" />
+      <Border Name="HandleBL" Tag="bl" Width="10" Height="10" Background="White"
+              BorderBrush="#FF3FA9F5" BorderThickness="1.5" CornerRadius="2"
+              Cursor="TopRightCorner" IsVisible="False"
+              PointerPressed="Handle_PointerPressed" />
+      <Border Name="HandleBR" Tag="br" Width="10" Height="10" Background="White"
+              BorderBrush="#FF3FA9F5" BorderThickness="1.5" CornerRadius="2"
+              Cursor="TopLeftCorner" IsVisible="False"
+              PointerPressed="Handle_PointerPressed" />
+
+      <!-- 标注层：画笔/直线/矩形/文字都画在这里（坐标是屏幕 DIP） -->
+      <Canvas Name="AnnoLayer" IsHitTestVisible="False" />
     </Canvas>
 
     <Border Name="Toolbar"
@@ -42,24 +81,50 @@
             BorderBrush="#40FFFFFF" BorderThickness="1"
             HorizontalAlignment="Center" VerticalAlignment="Top"
             Margin="0,10,0,0" IsVisible="False">
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button Classes="snip primary" Content="贴图" Click="Pin_Click"
-                ToolTip.Tip="贴到桌面（Enter）" />
-        <Button Classes="snip" Content="提取文字" Click="Ocr_Click"
-                ToolTip.Tip="识别选区文字并复制到剪贴板（Ctrl+T）" />
-        <Button Classes="snip" Content="长图" Click="LongShot_Click"
-                ToolTip.Tip="滚动截长图：框好区域后点这里，慢慢往下滚，完成时自动拼成一张" />
-        <Button Classes="snip" Content="取消" Click="Cancel_Click"
-                ToolTip.Tip="取消截图（Esc）" />
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <Button Name="PenToolButton" Classes="tool" Tag="pen" Content="画笔" Click="Tool_Click" />
+        <Button Name="LineToolButton" Classes="tool" Tag="line" Content="直线" Click="Tool_Click" />
+        <Button Name="RectToolButton" Classes="tool" Tag="rect" Content="矩形" Click="Tool_Click" />
+        <Button Name="TextToolButton" Classes="tool" Tag="text" Content="文字" Click="Tool_Click" />
+
+        <Rectangle Width="1" Height="18" Fill="#40FFFFFF" Margin="2,0" />
+
+        <Button Classes="swatch" Tag="#FFF03A3A" Background="#FFF03A3A" Click="Color_Click" />
+        <Button Classes="swatch" Tag="#FFFFC400" Background="#FFFFC400" Click="Color_Click" />
+        <Button Classes="swatch" Tag="#FF3FA9F5" Background="#FF3FA9F5" Click="Color_Click" />
+        <Button Classes="swatch" Tag="#FF35C759" Background="#FF35C759" Click="Color_Click" />
+        <Button Classes="swatch" Tag="#FFFFFFFF" Background="#FFFFFFFF" Click="Color_Click" />
+
+        <TextBlock Text="粗细" Foreground="#B0FFFFFF" FontSize="11"
+                   VerticalAlignment="Center" Margin="4,0,0,0" />
+        <Slider Name="ThicknessSlider" Width="64" Minimum="1" Maximum="16" Value="3"
+                VerticalAlignment="Center" IsSnapToTickEnabled="True" TickFrequency="1" />
+
+        <Button Classes="tool" Content="撤销" Click="Undo_Click" />
+
+        <Rectangle Width="1" Height="18" Fill="#40FFFFFF" Margin="2,0" />
+
+        <Button Name="PinButton" Classes="snip primary" Content="贴图" Click="Pin_Click" />
+        <Button Classes="snip" Content="提取文字" Click="Ocr_Click" />
+        <Button Classes="snip" Content="长图" Click="LongShot_Click" />
+        <Button Classes="snip" Content="取消" Click="Cancel_Click" />
       </StackPanel>
     </Border>
+
+    <!-- 文字工具输入框：点一下选区里出现，Enter 提交、Esc 取消 -->
+    <TextBox Name="TextEditor"
+             IsVisible="False"
+             Background="#CC000000" Foreground="#FFFFFFFF"
+             BorderBrush="#FF3FA9F5" BorderThickness="1"
+             FontSize="14" Padding="2,1"
+             AcceptsReturn="False" />
 
     <Border Name="HintBox"
             Background="#B3000000" CornerRadius="6" Padding="12,6"
             HorizontalAlignment="Center" VerticalAlignment="Bottom"
             Margin="0,0,0,40">
       <TextBlock Name="HintText"
-                 Text="拖动框选 · Enter 贴图 · Ctrl+T 提取文字 · Esc 取消"
+                 Text="拖动框选 · 拖角改大小 · 按住选区移动 · Enter 贴图 · Esc 取消"
                  Foreground="#FFFFFFFF" FontSize="13" />
     </Border>
   </Grid>

@@ -1,13 +1,18 @@
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using StickyTodo.Notes.Services;
 using Point = Avalonia.Point;
+using Rectangle = System.Drawing.Rectangle;
+using ShapeLine = Avalonia.Controls.Shapes.Line;
+using ShapeRect = Avalonia.Controls.Shapes.Rectangle;
 
 namespace StickyTodo.Notes.Views;
 
@@ -18,23 +23,193 @@ public sealed record SnipResult(
     System.Drawing.Rectangle? LongShotRegion);
 
 /// <summary>
-/// 截图遮罩（Avalonia 版）：整屏截图铺底，拖动框选。
+/// 截图遮罩（Avalonia 版）：整屏截图铺底，拖动框选、拖角改大小、按住选区移动；
+/// 支持画笔/直线/矩形/文字标注，贴图时把标注合成进图片。
 /// 亮区 + 压暗背景靠两张同源图叠加（选中区用 Clip 切出来），Win7 不支持逐像素透明也能用。
 /// </summary>
 public partial class SnipOverlayWindow : Window
 {
     private const double MinSize = 8;
+    private const double HandleSize = 10;
+
+    private enum Tool
+    {
+        Select,
+        Pen,
+        Line,
+        Rect,
+        Text,
+    }
+
+    private enum Interaction
+    {
+        None,
+        NewSelection,
+        Move,
+        ResizeTL,
+        ResizeTR,
+        ResizeBL,
+        ResizeBR,
+    }
+
+    private abstract class Anno
+    {
+        public string ColorHex { get; init; } = "#FFF03A3A";
+        public double Width { get; init; } = 3;
+
+        public abstract Control CreateVisual();
+        public abstract void Draw(System.Drawing.Graphics graphics, Rect selection, double sx, double sy);
+    }
+
+    private sealed class PenAnno : Anno
+    {
+        public List<Point> Points { get; init; } = new();
+
+        public override Control CreateVisual()
+        {
+            var line = new Polyline
+            {
+                Stroke = new SolidColorBrush(Avalonia.Media.Color.Parse(ColorHex)),
+                StrokeThickness = Width,
+                StrokeLineCap = PenLineCap.Round,
+                StrokeJoin = PenLineJoin.Round,
+            };
+
+            foreach (var point in Points)
+            {
+                line.Points.Add(point);
+            }
+
+            return line;
+        }
+
+        public override void Draw(System.Drawing.Graphics graphics, Rect selection, double sx, double sy)
+        {
+            if (Points.Count < 2)
+            {
+                return;
+            }
+
+            var pen = new System.Drawing.Pen(ToDrawingColor(ColorHex), (float)(Width * sx))
+            {
+                StartCap = LineCap.Round,
+                EndCap = LineCap.Round,
+                LineJoin = LineJoin.Round,
+            };
+            var points = Points.Select(p => new PointF(
+                (float)((p.X - selection.X) * sx),
+                (float)((p.Y - selection.Y) * sy))).ToArray();
+            graphics.DrawLines(pen, points);
+            pen.Dispose();
+        }
+    }
+
+    private sealed class LineAnno : Anno
+    {
+        public Point Start { get; init; }
+        public Point End { get; init; }
+
+        public override Control CreateVisual() => new ShapeLine
+        {
+            StartPoint = Start,
+            EndPoint = End,
+            Stroke = new SolidColorBrush(Avalonia.Media.Color.Parse(ColorHex)),
+            StrokeThickness = Width,
+        };
+
+        public override void Draw(System.Drawing.Graphics graphics, Rect selection, double sx, double sy)
+        {
+            using var pen = new System.Drawing.Pen(ToDrawingColor(ColorHex), (float)(Width * sx));
+            graphics.DrawLine(pen,
+                (float)((Start.X - selection.X) * sx), (float)((Start.Y - selection.Y) * sy),
+                (float)((End.X - selection.X) * sx), (float)((End.Y - selection.Y) * sy));
+        }
+    }
+
+    private sealed class RectAnno : Anno
+    {
+        public Point Start { get; init; }
+        public Point End { get; init; }
+
+        public override Control CreateVisual()
+        {
+            var x = Math.Min(Start.X, End.X);
+            var y = Math.Min(Start.Y, End.Y);
+            var rect = new ShapeRect
+            {
+                Width = Math.Abs(End.X - Start.X),
+                Height = Math.Abs(End.Y - Start.Y),
+                Stroke = new SolidColorBrush(Avalonia.Media.Color.Parse(ColorHex)),
+                StrokeThickness = Width,
+            };
+            Canvas.SetLeft(rect, x);
+            Canvas.SetTop(rect, y);
+            return rect;
+        }
+
+        public override void Draw(System.Drawing.Graphics graphics, Rect selection, double sx, double sy)
+        {
+            using var pen = new System.Drawing.Pen(ToDrawingColor(ColorHex), (float)(Width * sx));
+            graphics.DrawRectangle(pen,
+                (float)((Math.Min(Start.X, End.X) - selection.X) * sx),
+                (float)((Math.Min(Start.Y, End.Y) - selection.Y) * sy),
+                (float)(Math.Abs(End.X - Start.X) * sx),
+                (float)(Math.Abs(End.Y - Start.Y) * sy));
+        }
+    }
+
+    private sealed class TextAnno : Anno
+    {
+        public Point At { get; init; }
+        public string Text { get; init; } = string.Empty;
+
+        public override Control CreateVisual()
+        {
+            var block = new TextBlock
+            {
+                Text = Text,
+                FontSize = 14,
+                FontWeight = FontWeight.SemiBold,
+                Foreground = new SolidColorBrush(Avalonia.Media.Color.Parse(ColorHex)),
+            };
+            Canvas.SetLeft(block, At.X);
+            Canvas.SetTop(block, At.Y);
+            return block;
+        }
+
+        public override void Draw(System.Drawing.Graphics graphics, Rect selection, double sx, double sy)
+        {
+            using var font = new System.Drawing.Font("Microsoft YaHei", (float)(14 * sy), System.Drawing.FontStyle.Bold, GraphicsUnit.Pixel);
+            using var brush = new System.Drawing.SolidBrush(ToDrawingColor(ColorHex));
+            graphics.DrawString(Text, font, brush,
+                (float)((At.X - selection.X) * sx),
+                (float)((At.Y - selection.Y) * sy));
+        }
+    }
 
     private readonly Avalonia.Media.Imaging.Bitmap _shot;
     private readonly byte[] _png;
     private readonly TaskCompletionSource<SnipResult?> _done = new();
     private readonly double _scale;
+    private readonly List<Anno> _annos = new();
 
-    private Point _origin;
     private Rect _selection;
-    private bool _dragging;
+    private Rect _selectionStart;
+    private Interaction _interaction;
+    private Point _pressPoint;
     private bool _busy;
     private SnipResult? _result;
+
+    private Tool _tool = Tool.Select;
+    private string _colorHex = "#FFF03A3A";
+    private double _thickness = 3;
+
+    private bool _drawing;
+    private readonly List<Point> _penPoints = new();
+    private Polyline? _penPreview;
+    private ShapeLine? _linePreview;
+    private ShapeRect? _rectPreview;
+    private Point _textPoint;
 
     public SnipOverlayWindow(byte[] png)
     {
@@ -57,6 +232,8 @@ public partial class SnipOverlayWindow : Window
         Root.PointerPressed += Root_PointerPressed;
         Root.PointerMoved += Root_PointerMoved;
         Root.PointerReleased += Root_PointerReleased;
+        TextEditor.KeyDown += TextEditor_KeyDown;
+        TextEditor.LostFocus += (_, _) => CommitText();
     }
 
     /// <summary>显示遮罩并等用户操作；取消返回 null。</summary>
@@ -79,11 +256,18 @@ public partial class SnipOverlayWindow : Window
     {
         if (e.Key == Key.Escape)
         {
+            if (TextEditor.IsVisible)
+            {
+                TextEditor.IsVisible = false;
+                e.Handled = true;
+                return;
+            }
+
             _result = null;
             Close();
             e.Handled = true;
         }
-        else if (e.Key == Key.Enter && HasSelection)
+        else if (e.Key == Key.Enter && HasSelection && !TextEditor.IsVisible)
         {
             Pin_Click(this, new RoutedEventArgs());
             e.Handled = true;
@@ -98,20 +282,69 @@ public partial class SnipOverlayWindow : Window
             LongShot_Click(this, new RoutedEventArgs());
             e.Handled = true;
         }
+        else if (e.Key == Key.Z && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            UndoLast();
+            e.Handled = true;
+        }
+        else if (e.KeyModifiers == KeyModifiers.None)
+        {
+            // 单键切换标注工具（画笔/直线/矩形/文字）
+            switch (e.Key)
+            {
+                case Key.P:
+                    SetTool(Tool.Pen);
+                    e.Handled = true;
+                    break;
+                case Key.L:
+                    SetTool(Tool.Line);
+                    e.Handled = true;
+                    break;
+                case Key.R:
+                    SetTool(Tool.Rect);
+                    e.Handled = true;
+                    break;
+                case Key.T:
+                    SetTool(Tool.Text);
+                    e.Handled = true;
+                    break;
+            }
+        }
 
         base.OnKeyDown(e);
     }
 
     private bool HasSelection => _selection.Width >= MinSize && _selection.Height >= MinSize;
 
-    private void Root_PointerPressed(object? sender, PointerPressedEventArgs e)
+    // ---------------- 选区交互 ----------------
+
+    private void Handle_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_busy || !e.GetCurrentPoint(Root).Properties.IsLeftButtonPressed)
+        if (_busy || sender is not Border { Tag: string tag } || !e.GetCurrentPoint(Root).Properties.IsLeftButtonPressed)
         {
             return;
         }
 
-        // 点在工具条上不开始框选
+        _interaction = tag switch
+        {
+            "tl" => Interaction.ResizeTL,
+            "tr" => Interaction.ResizeTR,
+            "bl" => Interaction.ResizeBL,
+            _ => Interaction.ResizeBR,
+        };
+        _pressPoint = e.GetPosition(Root);
+        _selectionStart = _selection;
+        e.Pointer.Capture(Root);
+        e.Handled = true;
+    }
+
+    private void Root_PointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_busy || e.Handled || !e.GetCurrentPoint(Root).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
         if (Toolbar.IsVisible &&
             Toolbar.Bounds.Width > 0 &&
             Toolbar.Bounds.Contains(e.GetPosition(Toolbar)))
@@ -119,9 +352,47 @@ public partial class SnipOverlayWindow : Window
             return;
         }
 
-        _origin = e.GetPosition(Root);
+        var point = e.GetPosition(Root);
+
+        if (TextEditor.IsVisible)
+        {
+            CommitText();
+            return;
+        }
+
+        if (_tool != Tool.Select)
+        {
+            if (!HasSelection || !_selection.Contains(point))
+            {
+                return;
+            }
+
+            if (_tool == Tool.Text)
+            {
+                ShowTextEditor(point);
+                e.Handled = true;
+                return;
+            }
+
+            StartDrawing(point);
+            e.Pointer.Capture(Root);
+            e.Handled = true;
+            return;
+        }
+
+        if (HasSelection && _selection.Contains(point))
+        {
+            _interaction = Interaction.Move;
+            _pressPoint = point;
+            _selectionStart = _selection;
+            e.Pointer.Capture(Root);
+            e.Handled = true;
+            return;
+        }
+
+        _interaction = Interaction.NewSelection;
+        _pressPoint = point;
         _selection = default;
-        _dragging = true;
         HideSelection();
         e.Pointer.Capture(Root);
         e.Handled = true;
@@ -129,41 +400,371 @@ public partial class SnipOverlayWindow : Window
 
     private void Root_PointerMoved(object? sender, PointerEventArgs e)
     {
-        if (!_dragging)
+        if (_interaction == Interaction.None && !_drawing)
         {
             return;
         }
 
         var point = e.GetPosition(Root);
-        var x = Math.Min(_origin.X, point.X);
-        var y = Math.Min(_origin.Y, point.Y);
-        var w = Math.Abs(point.X - _origin.X);
-        var h = Math.Abs(point.Y - _origin.Y);
+
+        if (_drawing)
+        {
+            UpdateDrawing(point);
+            e.Handled = true;
+            return;
+        }
 
         var maxW = Math.Max(1, Root.Bounds.Width);
         var maxH = Math.Max(1, Root.Bounds.Height);
-        x = Math.Clamp(x, 0, maxW);
-        y = Math.Clamp(y, 0, maxH);
-        w = Math.Clamp(w, 0, maxW - x);
-        h = Math.Clamp(h, 0, maxH - y);
 
-        _selection = new Rect(x, y, w, h);
+        switch (_interaction)
+        {
+            case Interaction.NewSelection:
+            {
+                var x = Math.Clamp(Math.Min(_pressPoint.X, point.X), 0, maxW);
+                var y = Math.Clamp(Math.Min(_pressPoint.Y, point.Y), 0, maxH);
+                var w = Math.Clamp(Math.Abs(point.X - _pressPoint.X), 0, maxW - x);
+                var h = Math.Clamp(Math.Abs(point.Y - _pressPoint.Y), 0, maxH - y);
+                _selection = new Rect(x, y, w, h);
+                break;
+            }
+
+            case Interaction.Move:
+            {
+                var dx = point.X - _pressPoint.X;
+                var dy = point.Y - _pressPoint.Y;
+                var x = Math.Clamp(_selectionStart.X + dx, 0, maxW - _selectionStart.Width);
+                var y = Math.Clamp(_selectionStart.Y + dy, 0, maxH - _selectionStart.Height);
+                _selection = new Rect(x, y, _selectionStart.Width, _selectionStart.Height);
+                break;
+            }
+
+            default:
+            {
+                var start = _selectionStart;
+                var left = start.X;
+                var top = start.Y;
+                var right = start.Right;
+                var bottom = start.Bottom;
+                var dx = point.X - _pressPoint.X;
+                var dy = point.Y - _pressPoint.Y;
+
+                switch (_interaction)
+                {
+                    case Interaction.ResizeTL:
+                        left = Math.Clamp(left + dx, 0, right - MinSize);
+                        top = Math.Clamp(top + dy, 0, bottom - MinSize);
+                        break;
+                    case Interaction.ResizeTR:
+                        right = Math.Clamp(right + dx, left + MinSize, maxW);
+                        top = Math.Clamp(top + dy, 0, bottom - MinSize);
+                        break;
+                    case Interaction.ResizeBL:
+                        left = Math.Clamp(left + dx, 0, right - MinSize);
+                        bottom = Math.Clamp(bottom + dy, top + MinSize, maxH);
+                        break;
+                    case Interaction.ResizeBR:
+                        right = Math.Clamp(right + dx, left + MinSize, maxW);
+                        bottom = Math.Clamp(bottom + dy, top + MinSize, maxH);
+                        break;
+                }
+
+                _selection = new Rect(left, top, right - left, bottom - top);
+                break;
+            }
+        }
+
         ApplySelection();
         e.Handled = true;
     }
 
     private void Root_PointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (!_dragging)
+        if (_drawing)
+        {
+            FinishDrawing();
+        }
+
+        if (_interaction != Interaction.None)
+        {
+            _interaction = Interaction.None;
+            e.Pointer.Capture(null);
+            ApplySelection();
+        }
+
+        e.Handled = true;
+    }
+
+    // ---------------- 标注 ----------------
+
+    private void Tool_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string tag })
         {
             return;
         }
 
-        _dragging = false;
-        e.Pointer.Capture(null);
-        ApplySelection();
-        e.Handled = true;
+        SetTool(tag switch
+        {
+            "pen" => Tool.Pen,
+            "line" => Tool.Line,
+            "rect" => Tool.Rect,
+            "text" => Tool.Text,
+            _ => Tool.Select,
+        });
     }
+
+    private void SetTool(Tool tool)
+    {
+        _tool = tool;
+        UpdateToolButtons();
+        Cursor = new Cursor(_tool == Tool.Text ? StandardCursorType.Ibeam : StandardCursorType.Cross);
+    }
+
+    private void UpdateToolButtons()
+    {
+        PenToolButton.Classes.Set("active", _tool == Tool.Pen);
+        LineToolButton.Classes.Set("active", _tool == Tool.Line);
+        RectToolButton.Classes.Set("active", _tool == Tool.Rect);
+        TextToolButton.Classes.Set("active", _tool == Tool.Text);
+    }
+
+    private void Color_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string hex })
+        {
+            _colorHex = hex;
+        }
+    }
+
+    private void Undo_Click(object? sender, RoutedEventArgs e) => UndoLast();
+
+    private void UndoLast()
+    {
+        if (_annos.Count == 0)
+        {
+            return;
+        }
+
+        _annos.RemoveAt(_annos.Count - 1);
+        RedrawAnnotations();
+    }
+
+    private void StartDrawing(Point point)
+    {
+        _drawing = true;
+        _pressPoint = point;
+
+        switch (_tool)
+        {
+            case Tool.Pen:
+                _penPoints.Clear();
+                _penPoints.Add(point);
+                _penPreview = new Polyline
+                {
+                    Stroke = new SolidColorBrush(Avalonia.Media.Color.Parse(_colorHex)),
+                    StrokeThickness = _thickness,
+                    StrokeLineCap = PenLineCap.Round,
+                    StrokeJoin = PenLineJoin.Round,
+                };
+                _penPreview.Points.Add(point);
+                AnnoLayer.Children.Add(_penPreview);
+                break;
+
+            case Tool.Line:
+                _linePreview = new ShapeLine
+                {
+                    StartPoint = point,
+                    EndPoint = point,
+                    Stroke = new SolidColorBrush(Avalonia.Media.Color.Parse(_colorHex)),
+                    StrokeThickness = _thickness,
+                };
+                AnnoLayer.Children.Add(_linePreview);
+                break;
+
+            case Tool.Rect:
+                _rectPreview = new ShapeRect
+                {
+                    Stroke = new SolidColorBrush(Avalonia.Media.Color.Parse(_colorHex)),
+                    StrokeThickness = _thickness,
+                };
+                Canvas.SetLeft(_rectPreview, point.X);
+                Canvas.SetTop(_rectPreview, point.Y);
+                AnnoLayer.Children.Add(_rectPreview);
+                break;
+        }
+    }
+
+    private void UpdateDrawing(Point point)
+    {
+        switch (_tool)
+        {
+            case Tool.Pen:
+                if (_penPreview is not null)
+                {
+                    _penPreview.Points.Add(point);
+                }
+
+                _penPoints.Add(point);
+                break;
+
+            case Tool.Line:
+                if (_linePreview is not null)
+                {
+                    _linePreview.EndPoint = point;
+                }
+
+                break;
+
+            case Tool.Rect:
+                if (_rectPreview is not null)
+                {
+                    Canvas.SetLeft(_rectPreview, Math.Min(_pressPoint.X, point.X));
+                    Canvas.SetTop(_rectPreview, Math.Min(_pressPoint.Y, point.Y));
+                    _rectPreview.Width = Math.Abs(point.X - _pressPoint.X);
+                    _rectPreview.Height = Math.Abs(point.Y - _pressPoint.Y);
+                }
+
+                break;
+        }
+    }
+
+    private void FinishDrawing()
+    {
+        _drawing = false;
+
+        switch (_tool)
+        {
+            case Tool.Pen:
+                if (_penPoints.Count >= 2)
+                {
+                    _annos.Add(new PenAnno
+                    {
+                        Points = _penPoints.ToList(),
+                        ColorHex = _colorHex,
+                        Width = _thickness,
+                    });
+                }
+
+                if (_penPreview is not null)
+                {
+                    AnnoLayer.Children.Remove(_penPreview);
+                }
+
+                _penPreview = null;
+                _penPoints.Clear();
+                break;
+
+            case Tool.Line:
+                if (_linePreview is not null)
+                {
+                    var end = _linePreview.EndPoint;
+                    if (Distance(_pressPoint, end) >= 2)
+                    {
+                        _annos.Add(new LineAnno
+                        {
+                            Start = _pressPoint,
+                            End = end,
+                            ColorHex = _colorHex,
+                            Width = _thickness,
+                        });
+                    }
+
+                    AnnoLayer.Children.Remove(_linePreview);
+                }
+
+                _linePreview = null;
+                break;
+
+            case Tool.Rect:
+                if (_rectPreview is not null)
+                {
+                    var end = new Point(
+                        Canvas.GetLeft(_rectPreview) + _rectPreview.Width,
+                        Canvas.GetTop(_rectPreview) + _rectPreview.Height);
+                    if (Math.Abs(end.X - _pressPoint.X) >= 2 || Math.Abs(end.Y - _pressPoint.Y) >= 2)
+                    {
+                        _annos.Add(new RectAnno
+                        {
+                            Start = _pressPoint,
+                            End = end,
+                            ColorHex = _colorHex,
+                            Width = _thickness,
+                        });
+                    }
+
+                    AnnoLayer.Children.Remove(_rectPreview);
+                }
+
+                _rectPreview = null;
+                break;
+        }
+
+        RedrawAnnotations();
+    }
+
+    private void RedrawAnnotations()
+    {
+        AnnoLayer.Children.Clear();
+        foreach (var anno in _annos)
+        {
+            AnnoLayer.Children.Add(anno.CreateVisual());
+        }
+    }
+
+    private void ShowTextEditor(Point point)
+    {
+        _textPoint = point;
+        Canvas.SetLeft(TextEditor, point.X);
+        Canvas.SetTop(TextEditor, point.Y);
+        TextEditor.Width = Math.Min(260, Math.Max(80, _selection.Right - point.X));
+        TextEditor.Text = string.Empty;
+        TextEditor.IsVisible = true;
+        TextEditor.Focus();
+    }
+
+    private void TextEditor_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            CommitText();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            TextEditor.IsVisible = false;
+            e.Handled = true;
+        }
+    }
+
+    private void CommitText()
+    {
+        if (!TextEditor.IsVisible)
+        {
+            return;
+        }
+
+        var text = TextEditor.Text?.Trim() ?? string.Empty;
+        TextEditor.IsVisible = false;
+        if (text.Length == 0)
+        {
+            return;
+        }
+
+        _annos.Add(new TextAnno
+        {
+            At = _textPoint,
+            Text = text,
+            ColorHex = _colorHex,
+            Width = _thickness,
+        });
+        RedrawAnnotations();
+    }
+
+    private static double Distance(Point a, Point b) =>
+        Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
+
+    // ---------------- 选区渲染 ----------------
 
     private void ApplySelection()
     {
@@ -182,13 +783,30 @@ public partial class SnipOverlayWindow : Window
         BrightShot.IsVisible = true;
         BrightShot.Clip = new RectangleGeometry(_selection);
 
+        PlaceHandle(HandleTL, _selection.X, _selection.Y);
+        PlaceHandle(HandleTR, _selection.Right, _selection.Y);
+        PlaceHandle(HandleBL, _selection.X, _selection.Bottom);
+        PlaceHandle(HandleBR, _selection.Right, _selection.Bottom);
+
         Toolbar.IsVisible = true;
         HintBox.IsVisible = false;
+
+    }
+
+    private static void PlaceHandle(Border handle, double x, double y)
+    {
+        handle.IsVisible = true;
+        Canvas.SetLeft(handle, x - HandleSize / 2);
+        Canvas.SetTop(handle, y - HandleSize / 2);
     }
 
     private void HideSelection()
     {
         SelectionBorder.IsVisible = false;
+        HandleTL.IsVisible = false;
+        HandleTR.IsVisible = false;
+        HandleBL.IsVisible = false;
+        HandleBR.IsVisible = false;
         BrightShot.IsVisible = false;
         BrightShot.Clip = null;
         Toolbar.IsVisible = false;
@@ -210,7 +828,7 @@ public partial class SnipOverlayWindow : Window
             return;
         }
 
-        var crop = CropSelection(out var pixelRect);
+        var crop = CropSelection(out var pixelRect, withAnnotations: true);
         if (crop is null)
         {
             return;
@@ -231,7 +849,7 @@ public partial class SnipOverlayWindow : Window
             return;
         }
 
-        _ = CropSelection(out var pixelRect);
+        _ = CropSelection(out var pixelRect, withAnnotations: false);
         if (pixelRect.Width < 8 || pixelRect.Height < 8)
         {
             return;
@@ -255,7 +873,7 @@ public partial class SnipOverlayWindow : Window
             return;
         }
 
-        var crop = CropSelection(out _);
+        var crop = CropSelection(out _, withAnnotations: false);
         if (crop is null)
         {
             return;
@@ -297,7 +915,7 @@ public partial class SnipOverlayWindow : Window
     }
 
     /// <summary>按选区裁图；坐标用「PNG 像素 / 窗口 DIP」的实际比例换算，多屏缩放也准。</summary>
-    private byte[]? CropSelection(out Rectangle pixelRect)
+    private byte[]? CropSelection(out Rectangle pixelRect, bool withAnnotations)
     {
         pixelRect = Rectangle.Empty;
         if (!HasSelection)
@@ -324,6 +942,19 @@ public partial class SnipOverlayWindow : Window
             using var stream = new MemoryStream(_png);
             using var bitmap = new Bitmap(stream);
             using var crop = bitmap.Clone(pixelRect, PixelFormat.Format32bppArgb);
+
+            if (withAnnotations && _annos.Count > 0)
+            {
+                using var graphics = System.Drawing.Graphics.FromImage(crop);
+                graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                graphics.SetClip(new System.Drawing.Rectangle(0, 0, crop.Width, crop.Height));
+                foreach (var anno in _annos)
+                {
+                    anno.Draw(graphics, _selection, sx, sy);
+                }
+            }
+
             using var output = new MemoryStream();
             crop.Save(output, ImageFormat.Png);
             return output.ToArray();
@@ -333,5 +964,28 @@ public partial class SnipOverlayWindow : Window
             Log.Warn("[pin] 裁剪失败：" + ex.Message);
             return null;
         }
+    }
+
+    private static System.Drawing.Color ToDrawingColor(string hex)
+    {
+        var value = hex.TrimStart('#');
+        if (value.Length == 8)
+        {
+            var a = Convert.ToInt32(value.Substring(0, 2), 16);
+            var r = Convert.ToInt32(value.Substring(2, 2), 16);
+            var g = Convert.ToInt32(value.Substring(4, 2), 16);
+            var b = Convert.ToInt32(value.Substring(6, 2), 16);
+            return System.Drawing.Color.FromArgb(a, r, g, b);
+        }
+
+        if (value.Length == 6)
+        {
+            return System.Drawing.Color.FromArgb(
+                Convert.ToInt32(value.Substring(0, 2), 16),
+                Convert.ToInt32(value.Substring(2, 2), 16),
+                Convert.ToInt32(value.Substring(4, 2), 16));
+        }
+
+        return System.Drawing.Color.Red;
     }
 }

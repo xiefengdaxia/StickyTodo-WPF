@@ -114,6 +114,8 @@
 
             <Button Classes="chrome" Content="🎨" FontSize="11"
                     ToolTip.Tip="{loc:Loc chrome.appearance}" Click="Appearance_Click" />
+            <Button Classes="chrome" Content="⤓" FontSize="11"
+                    ToolTip.Tip="导出待办（Markdown / CSV / JSON）" Click="ExportTodos_Click" />
             <Button Classes="chrome" Content="🔍" FontSize="11"
                     ToolTip.Tip="{loc:Loc board.searchTip}" Click="Search_Click" />
             <Button Classes="chrome" Content="⋯" FontSize="13"

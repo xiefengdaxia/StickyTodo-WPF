@@ -24,15 +24,18 @@ public partial class GifRegionPickerWindow : Window
     private readonly TaskCompletionSource<GifPickedRegion?> _done = new();
     private readonly Avalonia.Media.Imaging.Bitmap _shot;
     private readonly double _scale;
+    private readonly bool _fullScreenMode;
 
     private Point _origin;
     private Rect _selection;
     private bool _dragging;
     private GifPickedRegion? _result;
 
-    public GifRegionPickerWindow(byte[] png)
+    public GifRegionPickerWindow(byte[] png, bool fullScreenMode = false)
     {
         InitializeComponent();
+
+        _fullScreenMode = fullScreenMode;
 
         _shot = new Avalonia.Media.Imaging.Bitmap(new MemoryStream(png));
         _scale = Math.Max(1e-6, Screens.Primary?.Scaling ?? 1.0);
@@ -48,6 +51,9 @@ public partial class GifRegionPickerWindow : Window
         Root.PointerMoved += OnMoved;
         Root.PointerReleased += OnReleased;
 
+        HintText.Text = fullScreenMode
+            ? "点击要录制的屏幕（整屏）· 也可以拖动框选区域 · Esc 取消"
+            : "拖动框选区域 · Enter 确认 · Esc 取消";
         Opened += (_, _) => Focus();
     }
 
@@ -130,6 +136,13 @@ public partial class GifRegionPickerWindow : Window
         _dragging = false;
         e.Pointer.Capture(null);
         ApplySelection();
+
+        // 整屏模式：单击（没拖出框）就直接选这块屏幕
+        if (_fullScreenMode && (_selection.Width < MinSize || _selection.Height < MinSize))
+        {
+            Confirm();
+        }
+
         e.Handled = true;
     }
 
@@ -168,9 +181,21 @@ public partial class GifRegionPickerWindow : Window
                 new Rectangle(Position.X + x, Position.Y + y, w, h),
                 FullScreen: false);
         }
+        else if (_fullScreenMode)
+        {
+            // 整屏模式：选鼠标所在的那块屏幕（多屏时不是整个虚拟桌面）
+            var px = new PixelPoint(
+                Position.X + (int)Math.Round(_origin.X * _scale),
+                Position.Y + (int)Math.Round(_origin.Y * _scale));
+            var screen = Screens.ScreenFromPoint(px) ?? Screens.Primary;
+            var bounds = screen?.Bounds ?? new PixelRect(0, 0, 1920, 1080);
+            _result = new GifPickedRegion(
+                new Rectangle(bounds.X, bounds.Y, bounds.Width, bounds.Height),
+                FullScreen: true);
+        }
         else
         {
-            // 没拖：录这块屏幕
+            // 没拖：录整个虚拟桌面
             _result = new GifPickedRegion(
                 new Rectangle(Position.X, Position.Y,
                     _shot.PixelSize.Width, _shot.PixelSize.Height),

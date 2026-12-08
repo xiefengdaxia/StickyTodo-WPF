@@ -4,6 +4,8 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using System.Text;
+using Avalonia.Platform.Storage;
 using StickyTodo.Core.Entities;
 using StickyTodo.Core.Localization;
 using StickyTodo.Core.Services;
@@ -235,6 +237,81 @@ public partial class BoardWindow : StickyWindowBase, IBoardDataRefresh
     // ---------------- 看板内搜索 ----------------
 
     /// <summary>标题栏的 🔍：展开/收起搜索框，展开时把光标放进去。</summary>
+    // ---------------- 导出待办 ----------------
+
+    private void ExportTodos_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Control anchor)
+        {
+            return;
+        }
+
+        var menu = new ContextMenu();
+        menu.Items.Add(ExportItem("Markdown (.md)", ExportService.ExportFormat.Markdown));
+        menu.Items.Add(ExportItem("CSV (.csv)", ExportService.ExportFormat.Csv));
+        menu.Items.Add(ExportItem("JSON (.json)", ExportService.ExportFormat.Json));
+        menu.Open(anchor);
+    }
+
+    private MenuItem ExportItem(string header, ExportService.ExportFormat format)
+    {
+        var item = new MenuItem { Header = header };
+        item.Click += async (_, _) => await ExportTodosAsync(format);
+        return item;
+    }
+
+    private async Task ExportTodosAsync(ExportService.ExportFormat format)
+    {
+        try
+        {
+            var rows = _viewModel.BuildExportRows();
+            var text = format switch
+            {
+                ExportService.ExportFormat.Csv => ExportService.TodosCsv(rows),
+                ExportService.ExportFormat.Json => ExportService.TodosJson(rows),
+                _ => ExportService.TodosMarkdown(rows),
+            };
+
+            var ext = ExportService.Extension(format);
+            var safeName = string.Concat(_viewModel.BoardName.Select(c =>
+                Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)).Trim();
+            if (safeName.Length == 0)
+            {
+                safeName = "board";
+            }
+
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "导出待办",
+                SuggestedFileName = safeName + "-todos" + ext,
+                DefaultExtension = ext.TrimStart('.'),
+                FileTypeChoices = new[]
+                {
+                    new FilePickerFileType(format.ToString()) { Patterns = new[] { "*" + ext } },
+                },
+            });
+
+            if (file is null)
+            {
+                return;
+            }
+
+            // JSON 不带 BOM（规范），CSV/Markdown 带 BOM，Excel/记事本才不乱码
+            var encoding = format == ExportService.ExportFormat.Json
+                ? new UTF8Encoding(false)
+                : new UTF8Encoding(true);
+
+            await using var stream = await file.OpenWriteAsync();
+            await using var writer = new StreamWriter(stream, encoding);
+            await writer.WriteAsync(text);
+            Log.Info("[export] 待办已导出：" + file.Path.LocalPath);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("[export] 导出待办失败：" + ex.Message);
+        }
+    }
+
     private void Search_Click(object? sender, RoutedEventArgs e)
     {
         _viewModel.ToggleSearch();

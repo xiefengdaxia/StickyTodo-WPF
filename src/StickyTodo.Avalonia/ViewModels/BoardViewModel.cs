@@ -776,6 +776,22 @@ public partial class BoardViewModel : ObservableObject, IAppearanceHost, IRefres
         return due.Length > 0 && due.Contains(keyword, StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>导出当前看板全部待办（不受标签/搜索筛选影响）。</summary>
+    public IReadOnlyList<ExportService.TodoExportRow> BuildExportRows()
+    {
+        var items = _service.GetTodos(BoardId);
+        return items.Select(item => new ExportService.TodoExportRow(
+                item.Id,
+                item.Title,
+                item.IsDone,
+                item.DueAt,
+                item.Note,
+                _tagMap.TryGetValue(item.Id, out var ids)
+                    ? ids.Where(id => _tagsById.ContainsKey(id)).Select(id => _tagsById[id].Name).ToList()
+                    : new List<string>()))
+            .ToList();
+    }
+
     private string TagTextOf(string todoId)
     {
         if (!_tagMap.TryGetValue(todoId, out var ids) || ids.Count == 0)

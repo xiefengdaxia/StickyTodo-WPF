@@ -1,4 +1,7 @@
+using System.Globalization;
 using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 
 namespace StickyTodo.Notes.Services;
 
@@ -10,12 +13,25 @@ public static class ExportService
         Markdown,
         Text,
         Html,
+        Csv,
+        Json,
     }
+
+    /// <summary>导出待办时的一行（与 UI 框架无关）。</summary>
+    public sealed record TodoExportRow(
+        string Id,
+        string Title,
+        bool IsDone,
+        DateTimeOffset? DueAt,
+        string? Note,
+        IReadOnlyList<string> Tags);
 
     public static string Extension(ExportFormat format) => format switch
     {
         ExportFormat.Html => ".html",
         ExportFormat.Text => ".txt",
+        ExportFormat.Csv => ".csv",
+        ExportFormat.Json => ".json",
         _ => ".md",
     };
 
@@ -23,6 +39,8 @@ public static class ExportService
     {
         ExportFormat.Html => "HTML 网页 (*.html)|*.html",
         ExportFormat.Text => "纯文本 (*.txt)|*.txt",
+        ExportFormat.Csv => "CSV (*.csv)|*.csv",
+        ExportFormat.Json => "JSON (*.json)|*.json",
         _ => "Markdown (*.md)|*.md",
     };
 
@@ -63,6 +81,80 @@ public static class ExportService
             </html>
             """;
     }
+
+    // ==================== 待办 ====================
+
+    public static string TodosMarkdown(IEnumerable<TodoExportRow> rows)
+    {
+        var builder = new StringBuilder();
+        foreach (var row in rows)
+        {
+            var title = OneLine(row.Title);
+            builder.Append("- ").Append(row.IsDone ? "[x]" : "[ ]").Append(' ');
+            builder.Append(title.Length > 0 ? title : "(无标题)");
+            if (row.DueAt is { } due)
+            {
+                builder.Append(" — due ").Append(FormatDue(due));
+            }
+
+            builder.Append('\n');
+        }
+
+        return builder.ToString();
+    }
+
+    public static string TodosCsv(IEnumerable<TodoExportRow> rows)
+    {
+        var builder = new StringBuilder();
+        builder.Append("标题,状态,截止,备注\n");
+        foreach (var row in rows)
+        {
+            builder.Append(CsvField(row.Title)).Append(',')
+                .Append(CsvField(row.IsDone ? "已完成" : "未完成")).Append(',')
+                .Append(CsvField(row.DueAt is { } due ? FormatDue(due) : string.Empty)).Append(',')
+                .Append(CsvField(row.Note)).Append('\n');
+        }
+
+        return builder.ToString();
+    }
+
+    public static string TodosJson(IEnumerable<TodoExportRow> rows)
+    {
+        var payload = rows.Select(row => new
+        {
+            id = row.Id,
+            title = row.Title,
+            isDone = row.IsDone,
+            dueAt = row.DueAt is { } due ? FormatDue(due) : null,
+            note = row.Note,
+            tags = row.Tags,
+        });
+
+        return JsonSerializer.Serialize(payload, new JsonSerializerOptions
+        {
+            WriteIndented = true,
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        });
+    }
+
+    private static string FormatDue(DateTimeOffset due) =>
+        due.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+
+    private static string CsvField(string? value)
+    {
+        var text = value ?? string.Empty;
+        if (text.IndexOfAny(new[] { ',', '"', '\n', '\r' }) < 0)
+        {
+            return text;
+        }
+
+        return "\"" + text.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
+    }
+
+    private static string OneLine(string? text) =>
+        (text ?? string.Empty).Replace("\r", " ", StringComparison.Ordinal)
+            .Replace("\n", " ", StringComparison.Ordinal)
+            .Trim();
 
     private static string EnsureTrailingNewline(string? content)
     {
