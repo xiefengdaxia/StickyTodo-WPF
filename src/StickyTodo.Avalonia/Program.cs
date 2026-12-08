@@ -27,6 +27,17 @@ internal static class Program
                 Environment.ProcessPath);
         }
 
+        // 剪贴板自检：--clip-probe 只测本进程能不能写文字，结果写到数据目录后退出。
+        if (args.Contains("--clip-probe", StringComparer.OrdinalIgnoreCase))
+        {
+            Log.Init(StickyTodo.Infrastructure.AppPaths.LogDirectory);
+            var ok = TextClipboard.SetText("clip-probe-avalonia");
+            System.IO.File.WriteAllText(
+                System.IO.Path.Combine(StickyTodo.Infrastructure.AppPaths.DataDirectory, "clip-probe.txt"),
+                "ok=" + ok);
+            return ok ? 0 : 1;
+        }
+
         // 单实例：重复启动只提示一次，然后把已有窗口叫到前面
         using var mutex = new Mutex(initiallyOwned: true, MutexName, out var isFirstInstance);
         if (!isFirstInstance)

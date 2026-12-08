@@ -224,6 +224,21 @@ public partial class App : Application
                 }
             }
 
+            // --ai-guide-demo：AI 看板引导窗回归入口（不写库，只弹窗）
+            if (HasFlag(args, "--ai-guide-demo"))
+            {
+                try
+                {
+                    var guide = new AiBoardGuideWindow();
+                    guide.Show();
+                    guide.Activate();
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("[ai-guide] 弹窗失败：" + ex);
+                }
+            }
+
             // --create-tool-demo <weather|worldclock|desktopclock>：打开一个工具型看板（进看板列表）。
             // 已有同类型的就复用，否则每次启动都会多建一个看板。
             var toolBoard = ReadOption(args, "--create-tool-demo");

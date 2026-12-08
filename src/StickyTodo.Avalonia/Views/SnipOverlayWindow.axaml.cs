@@ -11,8 +11,11 @@ using Point = Avalonia.Point;
 
 namespace StickyTodo.Notes.Views;
 
-/// <summary>框选结果：裁好的 PNG + 选区在屏幕上的物理像素左上角（贴图窗用）。</summary>
-public sealed record SnipResult(byte[] Png, PixelPoint TopLeft);
+/// <summary>框选结果：裁好的 PNG + 选区屏幕物理左上角；长截图时 Png 为空、带上滚动区域。</summary>
+public sealed record SnipResult(
+    byte[]? Png,
+    PixelPoint TopLeft,
+    System.Drawing.Rectangle? LongShotRegion);
 
 /// <summary>
 /// 截图遮罩（Avalonia 版）：整屏截图铺底，拖动框选。
@@ -88,6 +91,11 @@ public partial class SnipOverlayWindow : Window
         else if (e.Key == Key.T && e.KeyModifiers.HasFlag(KeyModifiers.Control) && HasSelection)
         {
             Ocr_Click(this, new RoutedEventArgs());
+            e.Handled = true;
+        }
+        else if (e.Key == Key.L && e.KeyModifiers.HasFlag(KeyModifiers.Control) && HasSelection)
+        {
+            LongShot_Click(this, new RoutedEventArgs());
             e.Handled = true;
         }
 
@@ -210,7 +218,33 @@ public partial class SnipOverlayWindow : Window
 
         _result = new SnipResult(
             crop,
-            new PixelPoint(Position.X + pixelRect.X, Position.Y + pixelRect.Y));
+            new PixelPoint(Position.X + pixelRect.X, Position.Y + pixelRect.Y),
+            null);
+        Close();
+    }
+
+    /// <summary>工具条「长图」：把选区交给 PinManager 的滚动拼接条，遮罩立刻关掉。</summary>
+    private void LongShot_Click(object? sender, RoutedEventArgs e)
+    {
+        if (!HasSelection || _busy)
+        {
+            return;
+        }
+
+        _ = CropSelection(out var pixelRect);
+        if (pixelRect.Width < 8 || pixelRect.Height < 8)
+        {
+            return;
+        }
+
+        _result = new SnipResult(
+            null,
+            default,
+            new System.Drawing.Rectangle(
+                Position.X + pixelRect.X,
+                Position.Y + pixelRect.Y,
+                pixelRect.Width,
+                pixelRect.Height));
         Close();
     }
 
@@ -241,10 +275,11 @@ public partial class SnipOverlayWindow : Window
                 return;
             }
 
-            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
-            if (clipboard is not null)
+            if (!TextClipboard.SetText(text))
             {
-                await clipboard.SetTextAsync(text);
+                HintText.Text = $"已识别 {text.Length} 字，但剪贴板被其它程序占用，稍后重试";
+                _busy = false;
+                return;
             }
 
             HintText.Text = $"已识别 {text.Length} 字，已复制到剪贴板";

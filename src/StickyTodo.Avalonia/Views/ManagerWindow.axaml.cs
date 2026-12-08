@@ -219,13 +219,54 @@ public partial class ManagerWindow : Window
     private async void CreatePerformance_Click(object? sender, RoutedEventArgs e) =>
         await CreateBoardAsync(BoardKind.Performance, Loc.T("manager.newPerformance"), Loc.T("manager.newPerformanceDefault"));
 
-    private async void CreateCustom_Click(object? sender, RoutedEventArgs e) =>
-        await CreateBoardAsync(BoardKind.Custom, Loc.T("manager.newCustom"), Loc.T("manager.newCustomDefault"));
+    private void CreateCustom_Click(object? sender, RoutedEventArgs e) => ShowAiBoardGuide();
+
+    /// <summary>当前开着的 AI 看板引导窗（同一时刻只留一个）。</summary>
+    private AiBoardGuideWindow? _guideWindow;
+
+    /// <summary>点「+ AI 看板」：先讲清楚 AI 看板怎么来，再让用户决定配 MCP 还是逛市场。</summary>
+    private void ShowAiBoardGuide()
+    {
+        if (_guideWindow is { IsVisible: true })
+        {
+            _guideWindow.Activate();
+            return;
+        }
+
+        var guide = new AiBoardGuideWindow
+        {
+            OpenMarket = OpenMarketWindow,
+        };
+
+        if (IsVisible)
+        {
+            guide.Show(this);
+        }
+        else
+        {
+            guide.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            guide.Show();
+        }
+
+        guide.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_guideWindow, guide))
+            {
+                _guideWindow = null;
+            }
+        };
+
+        _guideWindow = guide;
+        guide.Activate();
+    }
 
     /// <summary>看板市场窗口（单例复用）：开着就激活，关掉后再点重新建一个。</summary>
     private static MarketWindow? _marketWindow;
 
-    private void Market_Click(object? sender, RoutedEventArgs e)
+    private void Market_Click(object? sender, RoutedEventArgs e) => OpenMarketWindow();
+
+    /// <summary>打开看板市场（AI 引导窗也调这里）。</summary>
+    internal void OpenMarketWindow()
     {
         var services = App.Services;
         if (services is null)
