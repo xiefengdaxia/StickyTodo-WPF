@@ -104,6 +104,9 @@ public sealed class CollectorHost : IDisposable
         PooledConnectionLifetime = TimeSpan.FromMinutes(2),
         PooledConnectionIdleTimeout = TimeSpan.FromSeconds(30),
         ConnectTimeout = TimeSpan.FromSeconds(10),
+        // 大页面（如排行榜）由 CDN 以 gzip 返回；不自动解压时 Jint 脚本拿到的是
+        // 原始压缩字节，既解析不了又容易因体积过大超时。
+        AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate,
     })
     {
         // 单进程共享：频繁轮询别把连接池/TLS 握手打爆（同 WeatherService 的口径）。

@@ -1121,12 +1121,16 @@ public partial class SnipOverlayWindow : Window
     }
 
     /// <summary>
-    /// 把图片放进剪贴板：大图要几百毫秒，放独立 STA 线程后台做，
-    /// 覆盖层立刻关闭，不让 UI 线程跟着卡。图已 Freeze，跨线程安全。
+    /// 把图片放进剪贴板。必须在 WPF UI 线程的 Dispatcher 上做：
+    /// Clipboard.SetImage 内部会把 BitmapSource 转成 HBITMAP（BmpBitmapEncoder），
+    /// 这条转换链会构造 DispatcherObject；放在没有 Dispatcher 的后台 STA 线程上会
+    /// NullReferenceException → FailFast 闪退。用 BeginInvoke 让覆盖层先关，UI 稍后再写。
     /// </summary>
     private static void CopyToClipboardInBackground(BitmapSource image)
     {
-        var thread = new System.Threading.Thread(() =>
+        var dispatcher = System.Windows.Application.Current?.Dispatcher
+            ?? System.Windows.Threading.Dispatcher.CurrentDispatcher;
+        dispatcher.BeginInvoke(new Action(() =>
         {
             Services.OleThread.Ensure();
             for (var attempt = 0; ; attempt++)
@@ -1147,9 +1151,7 @@ public partial class SnipOverlayWindow : Window
                     System.Threading.Thread.Sleep(120);
                 }
             }
-        });
-        thread.SetApartmentState(System.Threading.ApartmentState.STA);
-        thread.Start();
+        }), System.Windows.Threading.DispatcherPriority.Background);
     }
 
     /// <summary>

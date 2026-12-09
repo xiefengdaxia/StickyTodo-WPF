@@ -83,7 +83,7 @@ public sealed class SchemaMigrationTests : IDisposable
             Assert.Single(indexes);
         }
 
-        Assert.Equal(8L, ReadSchemaVersion());
+        Assert.Equal(9L, ReadSchemaVersion());
     }
 
     [Fact]
@@ -131,6 +131,34 @@ public sealed class SchemaMigrationTests : IDisposable
         Assert.Null(cleared.CustomHtml);
         Assert.Null(cleared.CustomScript);
         Assert.Null(cleared.CustomIntervalSeconds);
+    }
+
+    [Fact]
+    public void V9Migration_BoardUseCount_AndReorder_RoundTrip()
+    {
+        CreateLegacyV1Database();
+
+        var repository = new SqliteTodoRepository(_databasePath);
+        repository.Initialize();
+
+        var a = repository.AddBoard("A");
+        var b = repository.AddBoard("B");
+        var c = repository.AddBoard("C");
+
+        repository.RecordBoardUse(b.Id);
+        repository.RecordBoardUse(b.Id);
+        repository.RecordBoardUse(c.Id);
+
+        var boards = repository.GetBoards();
+        Assert.Equal(2, Assert.Single(boards, x => x.Id == b.Id).UseCount);
+        Assert.Equal(1, Assert.Single(boards, x => x.Id == c.Id).UseCount);
+        Assert.Equal(0, Assert.Single(boards, x => x.Id == a.Id).UseCount);
+
+        repository.ReorderBoards(new[] { c.Id, a.Id, b.Id });
+        var mine = new[] { a.Id, b.Id, c.Id };
+        var reordered = repository.GetBoards().Where(x => mine.Contains(x.Id)).ToList();
+        Assert.Equal(new[] { c.Id, a.Id, b.Id }, reordered.Select(x => x.Id));
+        Assert.Equal(new[] { 0, 1, 2 }, reordered.Select(x => x.Sort));
     }
 
     private long ReadSchemaVersion()

@@ -12,7 +12,7 @@ namespace StickyTodo.Infrastructure.Persistence;
 /// </summary>
 public sealed class SqliteTodoRepository : ITodoRepository
 {
-    private const int CurrentSchemaVersion = 8;
+    private const int CurrentSchemaVersion = 9;
 
     private readonly string _connectionString;
 
@@ -86,6 +86,11 @@ public sealed class SqliteTodoRepository : ITodoRepository
         if (version < 8)
         {
             connection.Execute(SchemaV8, transaction: tx);
+        }
+
+        if (version < 9)
+        {
+            connection.Execute(SchemaV9, transaction: tx);
         }
 
         connection.Execute($"PRAGMA user_version={CurrentSchemaVersion};", transaction: tx);
@@ -201,6 +206,11 @@ public sealed class SqliteTodoRepository : ITodoRepository
         ALTER TABLE board ADD COLUMN custom_interval INTEGER NULL;
         """;
 
+    /// <summary>v9：看板使用次数（管理面板按热度排序）。</summary>
+    private const string SchemaV9 = """
+        ALTER TABLE board ADD COLUMN use_count INTEGER NOT NULL DEFAULT 0;
+        """;
+
     private const string SchemaV5 = """
         -- 重复规则（RFC 5545 RRULE），NULL = 不重复
         ALTER TABLE todo ADD COLUMN recurrence TEXT NULL;
@@ -224,7 +234,7 @@ public sealed class SqliteTodoRepository : ITodoRepository
         using var connection = Open();
         return connection.Query<BoardRow>(
                 """
-                SELECT id, name, sort, is_default, kind, created_at,
+                SELECT id, name, sort, use_count, is_default, kind, created_at,
                        win_left, win_top, win_width, win_height,
                        custom_html, custom_script, custom_interval
                   FROM board
@@ -277,6 +287,29 @@ public sealed class SqliteTodoRepository : ITodoRepository
     {
         using var connection = Open();
         return connection.Execute("DELETE FROM board WHERE id = @boardId;", new { boardId }) > 0;
+    }
+
+    public void RecordBoardUse(string boardId)
+    {
+        using var connection = Open();
+        connection.Execute(
+            "UPDATE board SET use_count = use_count + 1 WHERE id = @boardId;",
+            new { boardId });
+    }
+
+    public void ReorderBoards(IReadOnlyList<string> orderedBoardIds)
+    {
+        using var connection = Open();
+        using var tx = connection.BeginTransaction();
+        for (var i = 0; i < orderedBoardIds.Count; i++)
+        {
+            connection.Execute(
+                "UPDATE board SET sort = @sort WHERE id = @id;",
+                new { id = orderedBoardIds[i], sort = i },
+                transaction: tx);
+        }
+
+        tx.Commit();
     }
 
     public void SaveBoardWindow(string boardId, BoardWindowState state)
@@ -707,6 +740,7 @@ public sealed class SqliteTodoRepository : ITodoRepository
             Id = row.id,
             Name = row.name,
             Sort = row.sort,
+            UseCount = row.use_count,
             IsDefault = row.is_default != 0,
             Kind = BoardKinds.Parse(row.kind),
             CreatedAt = FromUnix(row.created_at),
@@ -741,6 +775,7 @@ public sealed class SqliteTodoRepository : ITodoRepository
         public string id { get; set; } = string.Empty;
         public string name { get; set; } = string.Empty;
         public int sort { get; set; }
+        public int use_count { get; set; }
         public int is_default { get; set; }
         public string kind { get; set; } = BoardKinds.Todo;
         public long created_at { get; set; }

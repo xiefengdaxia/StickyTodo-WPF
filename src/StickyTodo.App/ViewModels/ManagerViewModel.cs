@@ -99,6 +99,11 @@ public sealed class BoardRowViewModel : ObservableObject
     /// <summary>待办 + 已完成，0 表示这个看板没有任务概念（工具/自定义看板）。</summary>
     public int Total => Pending + Done;
 
+    /// <summary>打开/激活次数，管理面板可按热度排序。</summary>
+    public int UseCount => Board.UseCount;
+
+    public string UseCountText => Loc.F("manager.useCount", Board.UseCount);
+
     /// <summary>完成百分比（0–100，四舍五入到整数）。</summary>
     public double DonePercent => Total == 0 ? 0 : Math.Round(Done * 100.0 / Total);
 
@@ -119,6 +124,15 @@ public sealed class BoardRowViewModel : ObservableObject
     }
 }
 
+/// <summary>管理面板的看板排序方式。</summary>
+public enum BoardSortMode
+{
+    Manual,
+    NameAsc,
+    NameDesc,
+    UseDesc,
+}
+
 /// <summary>管理面板：看板清单 + 增删改名。</summary>
 public partial class ManagerViewModel : ObservableObject
 {
@@ -135,6 +149,104 @@ public partial class ManagerViewModel : ObservableObject
     }
 
     public ObservableCollection<BoardRowViewModel> Boards { get; } = new();
+
+    private BoardSortMode _sortMode = BoardSortMode.Manual;
+    public BoardSortMode SortMode
+    {
+        get => _sortMode;
+        set
+        {
+            if (_sortMode == value)
+            {
+                return;
+            }
+
+            _sortMode = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SortModeIndex));
+            ApplySort();
+        }
+    }
+
+    /// <summary>给 ComboBox 用的整数索引（顺序与 BoardSortMode 一致）。</summary>
+    public int SortModeIndex
+    {
+        get => (int)_sortMode;
+        set
+        {
+            if (SortMode != (BoardSortMode)value)
+            {
+                SortMode = (BoardSortMode)value;
+            }
+
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>把当前列表按 SortMode 重排（不写库；拖拽才写回自定义顺序）。</summary>
+    private void ApplySort()
+    {
+        var sorted = _sortMode switch
+        {
+            BoardSortMode.NameAsc => Boards.OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase).ToList(),
+            BoardSortMode.NameDesc => Boards.OrderByDescending(r => r.Name, StringComparer.CurrentCultureIgnoreCase).ToList(),
+            BoardSortMode.UseDesc => Boards.OrderByDescending(r => r.UseCount).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase).ToList(),
+            _ => Boards.OrderBy(r => r.Board.Sort).ToList(),
+        };
+
+        for (var i = 0; i < sorted.Count; i++)
+        {
+            var desired = i;
+            var current = Boards.IndexOf(sorted[i]);
+            if (current >= 0 && current != desired)
+            {
+                Boards.Move(current, desired);
+            }
+        }
+    }
+
+    /// <summary>拖拽：把 moving 插到 target 前面；target 为 null 表示移到末尾。</summary>
+    public void MoveBoard(BoardRowViewModel moving, BoardRowViewModel? target)
+    {
+        var from = Boards.IndexOf(moving);
+        if (from < 0)
+        {
+            return;
+        }
+
+        var to = target is null ? Boards.Count - 1 : Boards.IndexOf(target);
+        if (to < 0)
+        {
+            return;
+        }
+
+        if (from == to)
+        {
+            return;
+        }
+
+        Boards.Move(from, to);
+        _sortMode = BoardSortMode.Manual;
+        OnPropertyChanged(nameof(SortMode));
+        OnPropertyChanged(nameof(SortModeIndex));
+        PersistOrder();
+    }
+
+    private void PersistOrder()
+    {
+        try
+        {
+            _service.ReorderBoards(Boards.Select(r => r.Board.Id).ToList());
+            foreach (var row in Boards)
+            {
+                row.Board.Sort = Boards.IndexOf(row);
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorText = ex.Message;
+        }
+    }
 
     public string EntitlementBadge =>
         _entitlement.Tier == PlanTier.Lifetime
@@ -223,6 +335,8 @@ public partial class ManagerViewModel : ObservableObject
         {
             Boards.Add(row);
         }
+
+        ApplySort();
     }
 
     public async Task<Board?> CreateBoardAsync(string name, BoardKind kind = BoardKind.Todo)

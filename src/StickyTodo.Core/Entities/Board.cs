@@ -11,6 +11,9 @@ public sealed class Board
 
     public int Sort { get; set; }
 
+    /// <summary>打开/激活次数（管理面板按使用次数排序用）。</summary>
+    public int UseCount { get; set; }
+
     public bool IsDefault { get; set; }
 
     /// <summary>看板类型：待办清单 or 便签/随笔。</summary>

@@ -88,13 +88,22 @@
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
+        <!-- 拖拽手柄：按住拖动可改看板顺序 -->
+        <TextBlock Grid.Column="0" Text="⠿" FontSize="15" Width="20"
+                   Foreground="{DynamicResource Brush.InkSoft}"
+                   VerticalAlignment="Center" HorizontalAlignment="Center"
+                   Cursor="Hand" ToolTip="拖拽调整顺序"
+                   PreviewMouseLeftButtonDown="BoardDragHandle_PreviewMouseLeftButtonDown"
+                   PreviewMouseMove="BoardDragHandle_PreviewMouseMove" />
+
         <!-- 类型图标方块 -->
-        <Border Grid.Column="0"
+        <Border Grid.Column="1"
                 Width="34" Height="34"
                 CornerRadius="9"
                 Background="{DynamicResource Brush.AccentSoft}"
@@ -109,7 +118,7 @@
                        Foreground="{DynamicResource Brush.Accent}" />
         </Border>
 
-        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+        <StackPanel Grid.Column="2" VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal">
                 <TextBlock Text="{Binding Name}"
                            FontSize="14"
@@ -128,10 +137,13 @@
             <TextBlock Text="{Binding Summary}"
                        Style="{StaticResource Text.Caption}"
                        Margin="0,3,0,0" />
+            <TextBlock Text="{Binding UseCountText}"
+                       Style="{StaticResource Text.Caption}"
+                       Margin="0,1,0,0" />
         </StackPanel>
 
         <!-- 完成度读数：顺带把右侧那段空白填掉 -->
-        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,10,0">
+        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,10,0">
             <StackPanel.Style>
                 <Style TargetType="StackPanel">
                     <Setter Property="Visibility" Value="Collapsed" />
@@ -155,7 +167,7 @@
                        Foreground="{DynamicResource Brush.InkSoft}" />
         </StackPanel>
 
-        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+        <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
             <TextBlock Text="{Binding WindowHint}"
                        FontSize="10"
                        Foreground="{DynamicResource Brush.Accent}"
@@ -202,18 +214,26 @@
     </Setter>
 </Style>
 <DataTemplate x:Key="BoardTileTemplate">
-    <StackPanel VerticalAlignment="Center">
-        <TextBlock Text="{Binding KindGlyph}" FontSize="24"
-                   FontFamily="{Binding KindGlyphFont}" TextOptions.TextFormattingMode="Ideal"
-                   HorizontalAlignment="Center" Foreground="{DynamicResource Brush.Accent}" />
-        <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" Margin="0,8,0,0"
-                   HorizontalAlignment="Center" TextAlignment="Center"
-                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.Ink}" />
-        <TextBlock Text="{Binding Summary}" FontSize="9.5" Margin="0,4,0,0"
-                   HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
-                   MaxHeight="26" TextTrimming="CharacterEllipsis"
-                   Foreground="{DynamicResource Brush.InkSoft}" />
-    </StackPanel>
+    <Grid>
+        <TextBlock Text="⠿" FontSize="13" HorizontalAlignment="Right" VerticalAlignment="Top"
+                   Foreground="{DynamicResource Brush.InkSoft}" Cursor="Hand" ToolTip="拖拽调整顺序"
+                   PreviewMouseLeftButtonDown="BoardDragHandle_PreviewMouseLeftButtonDown"
+                   PreviewMouseMove="BoardDragHandle_PreviewMouseMove" />
+        <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="{Binding KindGlyph}" FontSize="24"
+                       FontFamily="{Binding KindGlyphFont}" TextOptions.TextFormattingMode="Ideal"
+                       HorizontalAlignment="Center" Foreground="{DynamicResource Brush.Accent}" />
+            <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" Margin="0,8,0,0"
+                       HorizontalAlignment="Center" TextAlignment="Center"
+                       TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.Ink}" />
+            <TextBlock Text="{Binding Summary}" FontSize="9.5" Margin="0,4,0,0"
+                       HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                       MaxHeight="26" TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource Brush.InkSoft}" />
+            <TextBlock Text="{Binding UseCountText}" FontSize="9" Margin="0,2,0,0"
+                       HorizontalAlignment="Center" Foreground="{DynamicResource Brush.InkSoft}" />
+        </StackPanel>
+    </Grid>
 </DataTemplate>
     </Window.Resources>
 
@@ -357,6 +377,19 @@
                         <TextBlock Text="{Binding Converter={StaticResource Loc}, ConverterParameter=manager.listHint}"
                                    Style="{StaticResource Text.Caption}"
                                    Margin="0,2,0,0" />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="{Binding Converter={StaticResource Loc}, ConverterParameter=manager.sortLabel}"
+                                       Style="{StaticResource Text.Caption}"
+                                       VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <ComboBox Width="190" VerticalAlignment="Center"
+                                      Style="{StaticResource ComboBox.Flat}"
+                                      SelectedIndex="{Binding SortModeIndex, Mode=TwoWay}">
+                                <ComboBoxItem Content="{Binding Converter={StaticResource Loc}, ConverterParameter=manager.sortManual}" />
+                                <ComboBoxItem Content="{Binding Converter={StaticResource Loc}, ConverterParameter=manager.sortNameAsc}" />
+                                <ComboBoxItem Content="{Binding Converter={StaticResource Loc}, ConverterParameter=manager.sortNameDesc}" />
+                                <ComboBoxItem Content="{Binding Converter={StaticResource Loc}, ConverterParameter=manager.sortUsedDesc}" />
+                            </ComboBox>
+                        </StackPanel>
                     </StackPanel>
 
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
@@ -387,6 +420,10 @@
                          MouseDoubleClick="BoardList_MouseDoubleClick"
                          PreviewMouseRightButtonDown="BoardList_PreviewMouseRightButtonDown"
                          ContextMenuOpening="BoardList_ContextMenuOpening"
+                          AllowDrop="True"
+                          DragOver="BoardList_DragOver"
+                          DragLeave="BoardList_DragLeave"
+                          Drop="BoardList_Drop"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          HorizontalContentAlignment="Stretch">
                     <ListBox.ContextMenu>

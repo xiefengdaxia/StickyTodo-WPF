@@ -83,6 +83,17 @@ public sealed class WindowManager
 
     public Window OpenBoard(Board board)
     {
+        // 每次打开/激活都算一次使用，管理面板的「按使用次数」排序靠它
+        try
+        {
+            _todoService.RecordBoardUse(board.Id);
+            board.UseCount++;
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Debug(ex, "[board] 记录使用次数失败：{Board}", board.Id);
+        }
+
         if (_windows.TryGetValue(board.Id, out var existing))
         {
             Activate(existing);

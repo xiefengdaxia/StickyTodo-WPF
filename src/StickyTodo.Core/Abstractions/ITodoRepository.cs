@@ -18,6 +18,12 @@ public interface ITodoRepository
 
     void SaveBoardWindow(string boardId, BoardWindowState state);
 
+    /// <summary>看板被打开/激活一次，使用次数 +1。</summary>
+    void RecordBoardUse(string boardId);
+
+    /// <summary>按给定看板 id 顺序重排（管理面板拖拽用）。</summary>
+    void ReorderBoards(IReadOnlyList<string> orderedBoardIds);
+
     /// <summary>
     /// 保存自定义看板内容（HTML/采集脚本/采集间隔）。
     /// 仅对 Kind = Custom 的看板有意义；传 null 的字段会被清空。

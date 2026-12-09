@@ -181,10 +181,16 @@ public sealed class PinManager
         return Pin(image, _lastTopLeft);
     }
 
-    /// <summary>剪贴板同一时间只能被一个程序占用，被短暂占着时重试几次。</summary>
+    /// <summary>
+    /// 剪贴板写入必须在 WPF UI 线程的 Dispatcher 上：Clipboard.SetImage 内部的
+    /// BmpBitmapEncoder 是 DispatcherObject，放到没有 Dispatcher 的后台线程会
+    /// NullReferenceException → FailFast 闪退。
+    /// </summary>
     private static void CopyImageToClipboard(System.Windows.Media.Imaging.BitmapSource image)
     {
-        var thread = new System.Threading.Thread(() =>
+        var dispatcher = System.Windows.Application.Current?.Dispatcher
+            ?? System.Windows.Threading.Dispatcher.CurrentDispatcher;
+        dispatcher.BeginInvoke(new Action(() =>
         {
             OleThread.Ensure();
             for (var attempt = 0; ; attempt++)
@@ -204,10 +210,7 @@ public sealed class PinManager
                     System.Threading.Thread.Sleep(120);
                 }
             }
-        });
-
-        thread.SetApartmentState(System.Threading.ApartmentState.STA);
-        thread.Start();
+        }), System.Windows.Threading.DispatcherPriority.Background);
     }
 
     /// <summary>F3：把上一次的截图再贴一张（每次错开一点，避免完全重叠）。</summary>

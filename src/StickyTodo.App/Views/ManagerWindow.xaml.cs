@@ -861,4 +861,67 @@ public partial class ManagerWindow : Window
 
         Activate();
     }
+
+    // ---------- 看板列表拖拽排序 ----------
+
+    private bool _boardDragArmed;
+    private BoardRowViewModel? _boardDragCandidate;
+    private Point _boardDragStart;
+
+    private void BoardDragHandle_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        var row = (sender as FrameworkElement)?.DataContext as BoardRowViewModel;
+        if (row is null)
+        {
+            _boardDragArmed = false;
+            return;
+        }
+
+        _boardDragCandidate = row;
+        _boardDragStart = e.GetPosition(BoardList);
+        _boardDragArmed = true;
+        e.Handled = true;
+    }
+
+    private void BoardDragHandle_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_boardDragArmed || _boardDragCandidate is null || e.LeftButton != MouseButtonState.Pressed)
+        {
+            return;
+        }
+
+        var position = e.GetPosition(BoardList);
+        if (Math.Abs(position.X - _boardDragStart.X) < 4 && Math.Abs(position.Y - _boardDragStart.Y) < 4)
+        {
+            return;
+        }
+
+        _boardDragArmed = false;
+        DragDrop.DoDragDrop((DependencyObject)sender, _boardDragCandidate, DragDropEffects.Move);
+    }
+
+    private void BoardList_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(typeof(BoardRowViewModel))
+            ? DragDropEffects.Move
+            : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void BoardList_DragLeave(object sender, DragEventArgs e)
+    {
+        // 高亮留给后续扩展；这里不改动列表
+    }
+
+    private void BoardList_Drop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(typeof(BoardRowViewModel)) is not BoardRowViewModel moving)
+        {
+            return;
+        }
+
+        var target = FindAncestor<ListBoxItem>(e.OriginalSource as DependencyObject)?.DataContext as BoardRowViewModel;
+        _viewModel.MoveBoard(moving, target);
+        e.Handled = true;
+    }
 }

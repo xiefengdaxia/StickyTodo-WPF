@@ -99,6 +99,9 @@ public partial class App : System.Windows.Application
         ConfigureLogging();
         InstallGlobalExceptionHandlers();
 
+        // 上次若是 FailFast/强杀等无法在进程内截获的退出，这里根据事件日志补一个报告窗
+        CrashGuard.CheckPreviousCrash();
+
         try
         {
             _host = BuildHost();
@@ -330,51 +333,9 @@ public partial class App : System.Windows.Application
     }
 
     /// <summary>
-    /// 全局异常兜底：UI 线程异常记日志并提示，不让进程直接消失。
-    /// 之前没有这一层，"点两次设置"就足以让整个程序崩溃退出。
+    /// 全局异常兜底：UI/后台/任务异常统一由 CrashGuard 记日志并弹窗展示完整堆栈。
     /// </summary>
-    private void InstallGlobalExceptionHandlers()
-    {
-        DispatcherUnhandledException += (_, args) =>
-        {
-            Log.Error(args.Exception, "UI 线程未处理异常");
-
-            // 标记已处理，程序继续运行；弹窗也做兜底，避免二次异常
-            try
-            {
-                ConfirmWindow.Notify(
-                    null,
-                    "StickyTodo",
-                    $"操作失败：{args.Exception.Message}\n\n详细信息已写入日志：{AppPaths.LogDirectory}");
-            }
-            catch (Exception)
-            {
-                // 弹窗失败就只记日志
-            }
-
-            args.Handled = true;
-        };
-
-        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
-        {
-            if (args.ExceptionObject is Exception ex)
-            {
-                Log.Fatal(ex, "非 UI 线程未处理异常");
-            }
-            else
-            {
-                Log.Fatal("非 UI 线程未处理异常：{Object}", args.ExceptionObject);
-            }
-
-            Log.CloseAndFlush();
-        };
-
-        TaskScheduler.UnobservedTaskException += (_, args) =>
-        {
-            Log.Error(args.Exception, "未观察的任务异常");
-            args.SetObserved();
-        };
-    }
+    private void InstallGlobalExceptionHandlers() => CrashGuard.Install();
 
     private static void ConfigureLogging()
     {
@@ -737,6 +698,8 @@ public partial class App : System.Windows.Application
         }
         finally
         {
+            // 正常退出标记：下次启动没看到它，就说明上次是异常退出
+            CrashGuard.MarkCleanExit();
             Log.CloseAndFlush();
             _mutex?.Dispose();
         }

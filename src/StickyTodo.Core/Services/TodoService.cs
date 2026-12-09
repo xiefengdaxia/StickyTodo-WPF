@@ -76,6 +76,11 @@ public sealed class TodoService
         }
     }
 
+    public void RecordBoardUse(string boardId) => _repository.RecordBoardUse(boardId);
+
+    public void ReorderBoards(IReadOnlyList<string> orderedBoardIds) =>
+        _repository.ReorderBoards(orderedBoardIds);
+
     /// <summary>自定义看板的最短采集间隔（秒）：太密了对目标站点和本机都不友好。</summary>
     public const int MinCustomIntervalSeconds = 15;
 
