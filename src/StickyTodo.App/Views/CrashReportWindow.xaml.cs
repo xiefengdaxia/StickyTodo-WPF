@@ -10,11 +10,11 @@ public partial class CrashReportWindow : Window
 {
     private readonly string _detailText;
 
-    public CrashReportWindow(string source, string message, string detail, string logPath)
+    public CrashReportWindow(string source, string detail, string logPath)
     {
         InitializeComponent();
 
-        _detailText = $"来源：{source}\n{message}\n\n{detail}\n\n完整日志：{logPath}";
+        _detailText = $"{detail}\n\n完整日志：{logPath}";
         Detail.Text = _detailText;
         LogPath.Text = logPath;
         Title = $"StickyTodo · 异常报告（{source}）";

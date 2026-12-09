@@ -16,7 +16,7 @@ namespace StickyTodo.App.Services;
 public static class CrashGuard
 {
     private static readonly string CleanMarker = Path.Combine(AppPaths.DataDirectory, "crash-guard.clean");
-    private static readonly string SeenMarker = Path.Combine(AppPaths.DataDirectory, "crash-guard.seen");
+    private static readonly string StartedMarker = Path.Combine(AppPaths.DataDirectory, "crash-guard.started");
     private static readonly string CrashLog = Path.Combine(AppPaths.LogDirectory, "crash-.log");
     private static readonly object Gate = new();
 
@@ -43,24 +43,30 @@ public static class CrashGuard
         };
     }
 
-    /// <summary>启动时检查上次是否异常退出；是则弹窗显示系统记录的堆栈。</summary>
+    /// <summary>
+    /// 启动时检查「上次启动之后」有没有真正崩溃过；只有事件日志里有新崩溃才弹窗。
+    /// 正常退出会写 CleanMarker；被强杀/崩溃时没有该标记，但也不一定有系统崩溃事件，
+    /// 那种情况不弹窗——避免每次启动都拿几天前的旧事件来报。
+    /// </summary>
     public static void CheckPreviousCrash()
     {
         try
         {
+            var lastStarted = ReadStartedAt();
+            File.WriteAllText(StartedMarker, DateTimeOffset.Now.ToString("O"));
+
             if (File.Exists(CleanMarker))
             {
                 File.Delete(CleanMarker);
                 return;
             }
 
-            if (!File.Exists(SeenMarker))
+            if (lastStarted is null)
             {
-                File.WriteAllText(SeenMarker, DateTime.Now.ToString("O"));
                 return;
             }
 
-            var detail = ReadLastDotNetCrash();
+            var detail = ReadLastDotNetCrash(lastStarted.Value);
             if (string.IsNullOrWhiteSpace(detail))
             {
                 return;
@@ -70,12 +76,22 @@ public static class CrashGuard
                 "上次异常退出",
                 new Exception(detail),
                 showWindow: true,
-                extraMessage: "程序上次未正常退出。以下是 Windows 事件日志记录的错误堆栈：");
+                extraMessage: "程序上次启动后发生过崩溃。以下是 Windows 事件日志记录的错误堆栈：");
         }
         catch (Exception ex)
         {
             Log.Warning(ex, "[crash] 检查上次崩溃失败");
         }
+    }
+
+    private static DateTimeOffset? ReadStartedAt()
+    {
+        if (!File.Exists(StartedMarker))
+        {
+            return null;
+        }
+
+        return DateTimeOffset.TryParse(File.ReadAllText(StartedMarker), out var value) ? value : null;
     }
 
     /// <summary>正常退出时写标记，下次启动据此判断是否为异常退出。</summary>
@@ -91,10 +107,13 @@ public static class CrashGuard
         }
     }
 
-    private static string? ReadLastDotNetCrash()
+    private static string? ReadLastDotNetCrash(DateTimeOffset since)
     {
         using var log = new EventLog("Application");
-        var floor = DateTime.Now.AddDays(-7);
+        // 只认「上次启动之后」的事件，且最多往前看 7 天，避免老事件反复弹
+        var floor = since.LocalDateTime < DateTime.Now.AddDays(-7)
+            ? DateTime.Now.AddDays(-7)
+            : since.LocalDateTime;
         var start = Math.Max(0, log.Entries.Count - 400);
         for (var i = log.Entries.Count - 1; i >= start; i--)
         {
@@ -136,7 +155,10 @@ public static class CrashGuard
         bool showWindow,
         string? extraMessage = null)
     {
-        var detail = ex.ToString();
+        var message = extraMessage is null
+            ? $"{ex.GetType().Name}: {ex.Message}"
+            : $"{extraMessage}\n{ex.GetType().Name}: {ex.Message}";
+        var detail = $"时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}\n来源：{source}\n{message}\n\n{ex}";
         WriteCrashLog(source, detail);
 
         if (!showWindow)
@@ -144,11 +166,7 @@ public static class CrashGuard
             return;
         }
 
-        var message = extraMessage is null
-            ? $"{ex.GetType().Name}: {ex.Message}"
-            : $"{extraMessage}\n{ex.GetType().Name}: {ex.Message}";
-
-        ShowDialog(source, message, detail);
+        ShowDialog(source, detail);
     }
 
     private static void WriteCrashLog(string source, string detail)
@@ -175,7 +193,7 @@ public static class CrashGuard
         }
     }
 
-    private static void ShowDialog(string source, string message, string detail)
+    private static void ShowDialog(string source, string detail)
     {
         try
         {
@@ -187,7 +205,7 @@ public static class CrashGuard
                 {
                     try
                     {
-                        new CrashReportWindow(source, message, detail, CrashLog).ShowDialog();
+                        new CrashReportWindow(source, detail, CrashLog).ShowDialog();
                     }
                     catch (Exception)
                     {
@@ -208,7 +226,7 @@ public static class CrashGuard
                 {
                     try
                     {
-                        new CrashReportWindow(source, message, detail, CrashLog).ShowDialog();
+                        new CrashReportWindow(source, detail, CrashLog).ShowDialog();
                     }
                     catch (Exception)
                     {
