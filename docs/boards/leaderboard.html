@@ -30,12 +30,34 @@
  .chip{display:inline-block;padding:1px 6px;border-radius:5px;font-size:10px;font-weight:700;border:1px solid currentColor}
  .score{font-weight:800;color:#9dc4ff}
  .zero{color:#27d3a2}
+ .multi{position:relative}
+ .mtoggle{background:#0c1220;border:1px solid rgba(120,150,210,.2);color:#dce7fb;border-radius:7px;
+   padding:6px 9px;font-size:11.5px;cursor:pointer;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .mtoggle:hover{border-color:#6ea8ff}
+ .mtoggle.on{border-color:#6ea8ff;color:#9dc4ff}
+ .mpanel{display:none;position:absolute;top:100%;left:0;z-index:20;margin-top:4px;min-width:230px;max-height:320px;overflow:auto;
+   background:#131b2d;border:1px solid rgba(120,150,210,.25);border-radius:8px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+ .mpanel.open{display:block}
+ .mpanel label{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:5px;font-size:11.5px;cursor:pointer;white-space:nowrap}
+ .mpanel label:hover{background:rgba(110,168,255,.10)}
+ .mpanel input{accent-color:#6ea8ff;margin:0}
+ .mpanel .sep{height:1px;background:rgba(120,150,210,.18);margin:4px 0}
+ .mpanel .row{display:flex;gap:6px;padding:2px 4px}
+ .mpanel .row button{flex:1;background:#0c1220;border:1px solid rgba(120,150,210,.2);color:#9dc4ff;border-radius:6px;
+   padding:3px 6px;font-size:11px;cursor:pointer}
+ .mpanel .row button:hover{border-color:#6ea8ff}
 </style></head><body>
 <div class="card">
  <div class="tools">
   <input id="search" type="text" placeholder="搜索模型名 / 厂商…" />
-  <select id="country"><option value="">全部国家</option></select>
-  <select id="vendor"><option value="">全部厂商</option></select>
+  <div class="multi" id="countryBox">
+   <button class="mtoggle" type="button" data-for="country">国家：全部</button>
+   <div class="mpanel" id="countryPanel"></div>
+  </div>
+  <div class="multi" id="vendorBox">
+   <button class="mtoggle" type="button" data-for="vendor">厂商：全部</button>
+   <div class="mpanel" id="vendorPanel"></div>
+  </div>
   <span class="count" id="count"></span>
   <span class="upd" id="upd">数据快照 · 2026-12-09 · 未评测模型也列在表内</span>
  </div>
@@ -259,6 +281,9 @@ function fmtContext(tokens) {
   return String(n);
 }
 
+// 首帧占位：宿主（SetVirtualHostNameToFolderMapping + PostWebMessage）还没注入数据前，DATA 为空数组。
+var DATA=[];
+
 const COLORS={Anthropic:"#cc785c",OpenAI:"#e6e9f0",Google:"#34a853",Meta:"#0089f4",MiniMax:"#eb3568",Kimi:"#047afe",Alibaba:"#ff7018","Z AI":"#1c7ff8",StepFun:"#00f5e7",Amazon:"#ff9900",SpaceXAI:"#736cd3",Tencent:"#5cb9ff",InclusionAI:"#4fb5ff",DeepSeek:"#2243e6",Baidu:"#2436d8","Thinking Machines":"#9aa4b8",Xiaomi:"#ff6900","Joy Future Academy":"#e1251b",Mistral:"#f32e02",Upstage:"#7c59f5","Sapiens AI":"#3a48b0","Multiverse Computing":"#f1493c",Nanbeige:"#0e7a72","China Mobile":"#00b8ea","Institute of Foundation Models":"#5a6ce0",Reflection:"#4bbf88",Apodex:"#0fd9d2",NVIDIA:"#76b900","Korea Telecom":"#7a8aa8","SK Telecom":"#e02b3a","LG AI Research":"#df3b8a",Cohere:"#d18ee2","Liquid AI":"#7b3aed",OpenBMB:"#3b62ec",Celeris:"#ff8a75"};
 const CTRY={Anthropic:"美国",OpenAI:"美国",Google:"美国",Meta:"美国",Amazon:"美国",SpaceXAI:"美国","Thinking Machines":"美国",Reflection:"美国",NVIDIA:"美国","Liquid AI":"美国",MiniMax:"中国",Kimi:"中国",Alibaba:"中国","Z AI":"中国",StepFun:"中国",Tencent:"中国",InclusionAI:"中国",DeepSeek:"中国",Baidu:"中国",Xiaomi:"中国","Joy Future Academy":"中国","China Mobile":"中国","Institute of Foundation Models":"中国",Nanbeige:"中国",OpenBMB:"中国",Upstage:"韩国","Korea Telecom":"韩国","SK Telecom":"韩国","LG AI Research":"韩国",Mistral:"法国","Multiverse Computing":"西班牙",Cohere:"加拿大"};
 const FLAG={"美国":"US","中国":"CN","韩国":"KR","法国":"FR","西班牙":"ES","加拿大":"CA","其他":"—"};
@@ -267,22 +292,90 @@ const esc=s=>String(s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 const fmtCost=v=>v===null?'—':'$'+Number(v).toLocaleString('en-US',{maximumFractionDigits:v<1?4:2});
 const fmtNum=(v,d=1)=>v===null?'—':Number(v).toFixed(d);
 let sortKey=4,sortAsc=false;
-const vendorSel=document.getElementById('vendor'), countrySel=document.getElementById('country');
-function fillFilters(){
- const cv=vendorSel.value, cc=countrySel.value;
- vendorSel.innerHTML='<option value="">全部厂商</option>';
- countrySel.innerHTML='<option value="">全部国家</option>';
- [...new Set(DATA.map(d=>d[3]))].sort().forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v;vendorSel.appendChild(o);});
- [...new Set(DATA.map(ctry))].sort((a,b)=>a.localeCompare(b,'zh')).forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=FLAG[c]+' '+c;countrySel.appendChild(o);});
- if([...vendorSel.options].some(o=>o.value===cv)) vendorSel.value=cv;
- if([...countrySel.options].some(o=>o.value===cc)) countrySel.value=cc;
+const selVendor=new Set(), selCountry=new Set();
+const vendorPanel=document.getElementById('vendorPanel'), countryPanel=document.getElementById('countryPanel');
+const vendorBtn=document.querySelector('.mtoggle[data-for="vendor"]'), countryBtn=document.querySelector('.mtoggle[data-for="country"]');
+
+function labelOf(kind,set){
+ if(!set.size) return kind+'：全部';
+ if(set.size<=2) return kind+'：'+[...set].join('、');
+ return kind+'：已选 '+set.size+' 项';
 }
+function refreshLabels(){
+ vendorBtn.textContent=labelOf('厂商',selVendor);
+ countryBtn.textContent=labelOf('国家',selCountry);
+ vendorBtn.classList.toggle('on',selVendor.size>0);
+ countryBtn.classList.toggle('on',selCountry.size>0);
+}
+function fillFilters(){
+ const vendors=[...new Set(DATA.map(d=>d[3]))].sort((a,b)=>a.localeCompare(b,'zh'));
+ const countries=[...new Set(DATA.map(ctry))].sort((a,b)=>a.localeCompare(b,'zh'));
+ [...selVendor].forEach(function(v){ if(vendors.indexOf(v)<0) selVendor.delete(v); });
+ [...selCountry].forEach(function(v){ if(countries.indexOf(v)<0) selCountry.delete(v); });
+ vendorPanel.innerHTML=panelHtml('vendor',vendors,function(v){ return v; });
+ countryPanel.innerHTML=panelHtml('country',countries,function(c){ return FLAG[c]+' '+c; });
+ refreshLabels();
+}
+function panelHtml(kind,items,label){
+ const set=kind==='vendor'?selVendor:selCountry;
+ const allOn=items.every(function(v){ return set.has(v); });
+ let out='<div class="row"><button type="button" data-all="'+kind+'">'+(allOn?'取消全选':'全选')+'</button>'+
+   '<button type="button" data-none="'+kind+'">清空</button></div><div class="sep"></div>';
+ for(let i=0;i<items.length;i++){
+  const v=items[i];
+  out+='<label><input type="checkbox" data-kind="'+kind+'" value="'+esc(v)+'"'+(set.has(v)?' checked':'')+'>'+esc(label(v))+'</label>';
+ }
+ return out;
+}
+function setOpen(kind,open){
+ const panel=kind==='vendor'?vendorPanel:countryPanel;
+ const other=kind==='vendor'?countryPanel:vendorPanel;
+ panel.classList.toggle('open',open);
+ if(open) other.classList.remove('open');
+}
+document.querySelectorAll('.mtoggle').forEach(function(btn){
+ btn.addEventListener('click',function(e){
+  e.stopPropagation();
+  const kind=btn.getAttribute('data-for');
+  setOpen(kind,!((kind==='vendor'?vendorPanel:countryPanel).classList.contains('open')));
+ });
+});
+document.addEventListener('click',function(e){
+ if(e.target.closest('.mpanel')||e.target.closest('.mtoggle')) return;
+ setOpen('vendor',false); setOpen('country',false);
+});
+function bindPanel(panel){
+ panel.addEventListener('change',function(e){
+  const el=e.target;
+  const kind=el.getAttribute('data-kind');
+  if(!kind) return;
+  const set=kind==='vendor'?selVendor:selCountry;
+  if(el.checked) set.add(el.value); else set.delete(el.value);
+  refreshLabels(); renderTable();
+ });
+ panel.addEventListener('click',function(e){
+  const allBtn=e.target.closest('[data-all]');
+  const noneBtn=e.target.closest('[data-none]');
+  if(!allBtn&&!noneBtn) return;
+  const kind=(allBtn||noneBtn).getAttribute(allBtn?'data-all':'data-none');
+  const set=kind==='vendor'?selVendor:selCountry;
+  if(noneBtn){ set.clear(); }
+  else {
+   const items=[...new Set(DATA.map(function(d){ return kind==='vendor'?d[3]:ctry(d); }))];
+   const allOn=items.every(function(v){ return set.has(v); });
+   set.clear();
+   if(!allOn) items.forEach(function(v){ set.add(v); });
+  }
+  fillFilters(); renderTable();
+ });
+}
+bindPanel(vendorPanel); bindPanel(countryPanel);
 function renderTable(){
- var q=document.getElementById('search').value.trim().toLowerCase(), v=vendorSel.value, c=countrySel.value;
+ var q=document.getElementById('search').value.trim().toLowerCase();
  var rows=DATA.filter(function(d){
   var ok=!q||(d[1]+' '+d[3]+' '+(d[2]||'')).toLowerCase().indexOf(q)>=0;
-  if(v&&d[3]!==v) ok=false;
-  if(c&&ctry(d)!==c) ok=false;
+  if(selVendor.size&&!selVendor.has(d[3])) ok=false;
+  if(selCountry.size&&!selCountry.has(ctry(d))) ok=false;
   return ok;
  });
  rows.sort(function(a,b){
