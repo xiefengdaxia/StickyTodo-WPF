@@ -488,7 +488,8 @@ public sealed class CollectorHost : IDisposable
         {
             options.LimitMemory(ScriptMemoryBytes);
             options.TimeoutInterval(TimeSpan.FromSeconds(ScriptTimeoutSeconds));
-            options.MaxStatements(200_000);
+            // 大页面（排行榜 1.5MB / 300 条 JSON）靠字符扫描解析，200k 语句不够
+            options.MaxStatements(2_000_000);
         });
 
         engine.SetValue("__priorJson", priorDataJson);

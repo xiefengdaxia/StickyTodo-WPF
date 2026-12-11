@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>模型明细</title>
+<style>
+ html,body{margin:0;padding:0;height:100%;background:transparent;overflow:hidden;
+   font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+ .card{position:fixed;inset:0;box-sizing:border-box;padding:14px 16px;border-radius:10px;
+   background:linear-gradient(160deg,#171b26 0%,#10131c 70%,#0d1117 100%);
+   display:flex;flex-direction:column;color:#e8eefc}
+ .head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px}
+ h1{margin:0;font-size:14px;font-weight:700;letter-spacing:.5px;color:#e6ecf7}
+ .upd{font-size:10.5px;color:#8b98b8}
+ .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:9px}
+ input,select{background:#0c1220;border:1px solid rgba(120,150,210,.2);color:#dce7fb;
+   border-radius:7px;padding:6px 9px;font-size:11.5px;outline:none}
+ input:focus,select:focus{border-color:#6ea8ff}
+ input{width:190px}
+ .count{font-size:11px;color:#8b98b8;margin-left:auto}
+ .wrap{flex:1;overflow:auto;border:1px solid rgba(120,150,210,.14);border-radius:8px}
+ table{border-collapse:collapse;width:100%;font-size:11.5px;white-space:nowrap}
+ th,td{padding:7px 10px;text-align:right;border-bottom:1px solid rgba(120,150,210,.08)}
+ th{position:sticky;top:0;background:#131b2d;color:#9fb2d4;font-size:10.5px;cursor:pointer;user-select:none;z-index:2}
+ th:hover{color:#6ea8ff}
+ th.l,td.l{text-align:left}
+ tr:hover td{background:rgba(110,168,255,.06)}
+ td{color:#cdd9f0}
+ .rk{color:#6b7ea3;width:34px}.rk.top{color:#ffd479;font-weight:800}
+ .mname{font-weight:700;color:#eaf1ff}.mvar{color:#6b7ea3;font-size:10px;margin-left:4px;font-weight:400}
+ .chip{display:inline-block;padding:1px 6px;border-radius:5px;font-size:10px;font-weight:700;border:1px solid currentColor}
+ .score{font-weight:800;color:#9dc4ff}
+ .zero{color:#27d3a2}
+</style></head><body>
+<div class="card">
+ <div class="tools">
+  <input id="search" type="text" placeholder="搜索模型名 / 厂商…" />
+  <select id="country"><option value="">全部国家</option></select>
+  <select id="vendor"><option value="">全部厂商</option></select>
+  <span class="count" id="count"></span>
+  <span class="upd" id="upd">数据快照 · 2026-12-09 · 未评测模型也列在表内</span>
+ </div>
+ <div class="wrap"><table>
+  <thead><tr>
+   <th class="l" data-k="0">#</th><th class="l" data-k="1">模型</th><th class="l" data-k="3">厂商</th><th class="l" data-k="9">国家</th>
+   <th data-k="4">智能</th><th data-k="5">成本/任务</th><th data-k="6">耗时/分钟</th><th data-k="7">首Token/秒</th><th data-k="8">上下文</th>
+  </tr></thead><tbody id="tbody"></tbody>
+ </table></div>
+</div>
+<script>
+function collect() {
+  var base = 'https://artificialanalysis.ai/zh/leaderboards/models';
+  var uas = [
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36',
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36',
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:144.0) Gecko/20100101 Firefox/144.0'
+  ];
+  var html = '', last = null;
+  // CDN 偶发 TLS EOF；多试几次，每次由底层再自动换新连接重试一次
+  for (var i = 0; i < 6; i++) {
+    var url = base + (i === 0 ? '' : '?retry=' + i);
+    try {
+      var r = http(url, {
+        method: 'GET',
+        headers: {
+          'User-Agent': uas[i % uas.length],
+          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8'
+        },
+        timeout_ms: 20000
+      });
+      last = r;
+      if (r && r.ok && r.body && r.body.length > 20000) { html = r.body; break; }
+    } catch (e) { last = { status: 0, body: '' }; }
+  }
+  if (!html) throw new Error('抓取排行榜失败：HTTP ' + (last ? last.status : 0));
+
+  var data = parseModels(html);
+  if (!data.length) throw new Error('未解析出模型数据，页面结构可能已变化');
+
+  // 按智能指数从高到低排；没有分数的排后面（按名字）
+  data.sort(function (a, b) {
+    var x = a.intelligence === null ? -1 : a.intelligence;
+    var y = b.intelligence === null ? -1 : b.intelligence;
+    if (y !== x) return y - x;
+    return a.model < b.model ? -1 : (a.model > b.model ? 1 : 0);
+  });
+
+  var out = [];
+  for (var j = 0; j < data.length; j++) {
+    var d = data[j];
+    out.push({
+      rank: j + 1,
+      model: d.model,
+      variant: d.variant,
+      company: d.company,
+      intelligence: d.intelligence,
+      cost: d.cost,
+      time: d.time,
+      latency: d.latency,
+      context: d.context,
+      deprecated: d.deprecated,
+      openWeights: d.openWeights
+    });
+  }
+
+  var scored = out.filter(function (m) { return m.intelligence !== null; }).length;
+  return { models: out, total: out.length, scored: scored, source: base };
+}
+
+// Next.js 会把整张排行榜塞在 initialModels 里（298 条，含没有智能分的模型）。
+// 直接解析这段 JSON，比解析 <tr> 更全也更稳：页面上没有智能分的行会显示“--”。
+function parseModels(html) {
+  var keyIdx = html.indexOf('initialModels');
+  if (keyIdx < 0) return parseTables(html);
+  var arrStart = html.indexOf('[', keyIdx);
+  if (arrStart < 0) return parseTables(html);
+
+  var BS = String.fromCharCode(92);
+  var QUOTE = String.fromCharCode(34);
+  var end = -1;
+
+  if (html.charCodeAt(arrStart + 1) === 91) {
+    // 外层多套了一层 [ ]：跳过它，取内层数组（到最后一个 ] 为止）
+    var innerStart = arrStart + 1;
+    var depth = 0;
+    for (var k = innerStart; k < html.length; k++) {
+      var ch = html.charAt(k);
+      if (ch === BS) { k++; continue; }
+      if (ch === '[') { depth++; }
+      else if (ch === ']') { depth--; if (depth === 0) { end = k + 1; break; } }
+    }
+    if (end < 0) return [];
+    var innerJson = html.substring(innerStart, end);
+    try {
+      var innerArr = JSON.parse(decode(innerJson));
+    } catch (e) {
+      return [];
+    }
+    // 内层可能还是 [ [...] ]：再剥一层
+    var peeled = unwrap(innerArr);
+    return normalize(peeled);
+  }
+
+  function unwrap(value) {
+    var v = value;
+    for (var t = 0; t < 4; t++) {
+      if (Array.isArray(v) && v.length === 1 && Array.isArray(v[0])) {
+        v = v[0];
+      } else {
+        break;
+      }
+    }
+
+    return v;
+  }
+
+  // 常规形态：逐个对象切出来拼数组
+  var objects = [];
+  for (var i = arrStart + 1; i < html.length; i++) {
+    var c = html.charAt(i);
+    if (c === BS) { i++; continue; }
+    if (c === '{') {
+      var d = 0, stop = -1;
+      for (var j = i; j < html.length; j++) {
+        var cc = html.charAt(j);
+        if (cc === BS) { j++; continue; }
+        if (cc === '{') { d++; }
+        else if (cc === '}') { d--; if (d === 0) { stop = j + 1; break; } }
+      }
+      if (stop < 0) break;
+      objects.push(html.substring(i, stop));
+      i = stop - 1;
+      continue;
+    }
+    if (c === ']') break;
+  }
+  if (!objects.length) return [];
+
+  try {
+    return normalize(JSON.parse(decode('[' + objects.join(',') + ']')));
+  } catch (e) {
+    return [];
+  }
+
+  // Next.js 块级转义：\\" 是字符串内的合法转义（保留），\" 是块级（还原成 "）
+  function decode(text) {
+    return text
+      .split(BS + BS + QUOTE).join(String.fromCharCode(1))
+      .split(BS + QUOTE).join(QUOTE)
+      .split(String.fromCharCode(1)).join(BS + QUOTE);
+  }
+}
+function normalize(arr) {
+  if (!arr || !arr.length) return [];
+
+  var out = [];
+  for (var i = 0; i < arr.length; i++) {
+    var x = arr[i];
+    if (!x || !x.name) continue;
+    var baseName = x.release && x.release.name ? x.release.name : x.name;
+    var suffix = x.suffix || '';
+    out.push({
+      model: baseName,
+      variant: suffix,
+      company: x.modelCreatorName || '',
+      intelligence: numOrNull(x.intelligenceIndex),
+      cost: numOrNull(x.intelligenceIndexCostPerTask),
+      time: numOrNull(x.intelligenceIndexTimePerTask) === null ? null : round1(x.intelligenceIndexTimePerTask / 60),
+      latency: numOrNull(x.timeToFirstToken),
+      context: fmtContext(x.contextWindowTokens),
+      deprecated: !!x.deprecated,
+      openWeights: !!x.isOpenWeights
+    });
+  }
+  return out;
+}
+
+// 兜底：页面结构变了就退回解析表格（只有带智能分的行）
+function parseTables(html) {
+  var trs = html.match(/<tr[^>]*>[\s\S]*?<\/tr>/g) || [];
+  var out = [];
+  function strip(s) {
+    if (!s) return '';
+    return s.replace(/<[^>]*>/g, '')
+      .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&#39;/g, "'")
+      .replace(/\s+/g, ' ').trim();
+  }
+  for (var j = 0; j < trs.length; j++) {
+    var tds = trs[j].match(/<td[^>]*>[\s\S]*?<\/td>/g) || [];
+    if (tds.length < 6) continue;
+    var name = strip(tds[0]);
+    if (!name) continue;
+    var intel = numOrNull(strip(tds[1]));
+    if (intel === null) continue;
+    out.push({
+      model: name, variant: '', company: '', intelligence: intel,
+      cost: numOrNull(strip(tds[2])), time: numOrNull(strip(tds[3])),
+      latency: numOrNull(strip(tds[4])), context: strip(tds[5]),
+      deprecated: false, openWeights: false
+    });
+  }
+  return out;
+}
+
+function numOrNull(v) {
+  if (v === null || v === undefined) return null;
+  var n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[$,%]/g, ''));
+  return isNaN(n) ? null : n;
+}
+
+function round1(v) { return Math.round(v * 10) / 10; }
+
+function fmtContext(tokens) {
+  var n = numOrNull(tokens);
+  if (n === null || n <= 0) return '—';
+  if (n >= 1000000) return (Math.round(n / 100000) / 10) + 'M';
+  if (n >= 1000) return Math.round(n / 1000) + 'k';
+  return String(n);
+}
+
+const COLORS={Anthropic:"#cc785c",OpenAI:"#e6e9f0",Google:"#34a853",Meta:"#0089f4",MiniMax:"#eb3568",Kimi:"#047afe",Alibaba:"#ff7018","Z AI":"#1c7ff8",StepFun:"#00f5e7",Amazon:"#ff9900",SpaceXAI:"#736cd3",Tencent:"#5cb9ff",InclusionAI:"#4fb5ff",DeepSeek:"#2243e6",Baidu:"#2436d8","Thinking Machines":"#9aa4b8",Xiaomi:"#ff6900","Joy Future Academy":"#e1251b",Mistral:"#f32e02",Upstage:"#7c59f5","Sapiens AI":"#3a48b0","Multiverse Computing":"#f1493c",Nanbeige:"#0e7a72","China Mobile":"#00b8ea","Institute of Foundation Models":"#5a6ce0",Reflection:"#4bbf88",Apodex:"#0fd9d2",NVIDIA:"#76b900","Korea Telecom":"#7a8aa8","SK Telecom":"#e02b3a","LG AI Research":"#df3b8a",Cohere:"#d18ee2","Liquid AI":"#7b3aed",OpenBMB:"#3b62ec",Celeris:"#ff8a75"};
+const CTRY={Anthropic:"美国",OpenAI:"美国",Google:"美国",Meta:"美国",Amazon:"美国",SpaceXAI:"美国","Thinking Machines":"美国",Reflection:"美国",NVIDIA:"美国","Liquid AI":"美国",MiniMax:"中国",Kimi:"中国",Alibaba:"中国","Z AI":"中国",StepFun:"中国",Tencent:"中国",InclusionAI:"中国",DeepSeek:"中国",Baidu:"中国",Xiaomi:"中国","Joy Future Academy":"中国","China Mobile":"中国","Institute of Foundation Models":"中国",Nanbeige:"中国",OpenBMB:"中国",Upstage:"韩国","Korea Telecom":"韩国","SK Telecom":"韩国","LG AI Research":"韩国",Mistral:"法国","Multiverse Computing":"西班牙",Cohere:"加拿大"};
+const FLAG={"美国":"US","中国":"CN","韩国":"KR","法国":"FR","西班牙":"ES","加拿大":"CA","其他":"—"};
+const color=c=>COLORS[c]||"#7f93bb", ctry=d=>CTRY[d[3]]||"其他";
+const esc=s=>String(s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
+const fmtCost=v=>v===null?'—':'$'+Number(v).toLocaleString('en-US',{maximumFractionDigits:v<1?4:2});
+const fmtNum=(v,d=1)=>v===null?'—':Number(v).toFixed(d);
+let sortKey=4,sortAsc=false;
+const vendorSel=document.getElementById('vendor'), countrySel=document.getElementById('country');
+function fillFilters(){
+ const cv=vendorSel.value, cc=countrySel.value;
+ vendorSel.innerHTML='<option value="">全部厂商</option>';
+ countrySel.innerHTML='<option value="">全部国家</option>';
+ [...new Set(DATA.map(d=>d[3]))].sort().forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v;vendorSel.appendChild(o);});
+ [...new Set(DATA.map(ctry))].sort((a,b)=>a.localeCompare(b,'zh')).forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=FLAG[c]+' '+c;countrySel.appendChild(o);});
+ if([...vendorSel.options].some(o=>o.value===cv)) vendorSel.value=cv;
+ if([...countrySel.options].some(o=>o.value===cc)) countrySel.value=cc;
+}
+function renderTable(){
+ var q=document.getElementById('search').value.trim().toLowerCase(), v=vendorSel.value, c=countrySel.value;
+ var rows=DATA.filter(function(d){
+  var ok=!q||(d[1]+' '+d[3]+' '+(d[2]||'')).toLowerCase().indexOf(q)>=0;
+  if(v&&d[3]!==v) ok=false;
+  if(c&&ctry(d)!==c) ok=false;
+  return ok;
+ });
+ rows.sort(function(a,b){
+  var x=sortKey===9?ctry(a):a[sortKey], y=sortKey===9?ctry(b):b[sortKey];
+  var xn=(x===null||x===undefined), yn=(y===null||y===undefined);
+  if(xn&&yn) return 0;
+  if(xn) return 1;
+  if(yn) return -1;
+  var r=typeof x==='number'?x-y:String(x).localeCompare(String(y),'zh');
+  return r*(sortAsc?1:-1);
+ });
+ var scoredAll=DATA.filter(function(d){return d[4]!==null&&d[4]!==undefined;}).length;
+ document.getElementById('tbody').innerHTML=rows.map(function(d){
+  var has=d[4]!==null&&d[4]!==undefined;
+  var rk=has?(rows.filter(function(o){return o[4]!==null&&o[4]!==undefined;}).indexOf(d)+1):'—';
+  var dep=d[10]?' <span class="mvar" style="color:#c08a3a">已停用</span>':'';
+  var ow=d[11]?' <span class="mvar" style="color:#27d3a2">开源</span>':'';
+  return '<tr>'+
+   '<td class="l rk">'+rk+'</td>'+
+   '<td class="l"><span class="mname">'+esc(d[1])+'</span>'+(d[2]?'<span class="mvar">'+esc(d[2])+'</span>':'')+dep+ow+'</td>'+
+   '<td class="l"><span class="chip" style="color:'+color(d[3])+'">'+esc(d[3])+'</span></td>'+
+   '<td class="l">'+FLAG[ctry(d)]+' '+ctry(d)+'</td>'+
+   '<td class="score">'+(has?Number(d[4]).toFixed(0):'—')+'</td>'+
+   '<td class="'+(d[5]===0?'zero':'')+'">'+fmtCost(d[5])+'</td>'+
+   '<td>'+fmtNum(d[6])+'</td><td>'+fmtNum(d[7],2)+'</td><td>'+d[8]+'</td></tr>';
+ }).join('');
+ document.getElementById('count').textContent='显示 '+rows.length+' / '+DATA.length+' 个模型（'+scoredAll+' 个有智能分）';
+}
+function setData(models){
+ if(!models||!models.length) return;
+ DATA=models.map(function(d){return [d.rank,d.model,d.variant||'',d.company,
+   (d.intelligence===null?null:d.intelligence),
+   (d.cost===null?null:d.cost),
+   (d.time===null?null:d.time),
+   (d.latency===null?null:d.latency),
+   d.context,d.deprecated?1:0,d.openWeights?1:0];});
+ fillFilters(); renderTable();
+}
+if(window.chrome&&window.chrome.webview){
+ window.chrome.webview.addEventListener('message',function(e){
+  var m=e.data||{};
+  if(m.type==='data'){ setData(m.data&&m.data.models); document.getElementById('upd').textContent='更新于 '+(m.fetchedAt||''); }
+  else if(m.type==='error'){ document.getElementById('upd').textContent=m.message||'采集失败'; }
+ });
+}
+fillFilters(); renderTable();
+
+</script></body></html>
