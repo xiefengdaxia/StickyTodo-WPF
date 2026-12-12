@@ -22,6 +22,9 @@
  th,td{padding:7px 10px;text-align:right;border-bottom:1px solid rgba(120,150,210,.08)}
  th{position:sticky;top:0;background:#131b2d;color:#9fb2d4;font-size:10.5px;cursor:pointer;user-select:none;z-index:2}
  th:hover{color:#6ea8ff}
+ th.sorted{color:#6ea8ff}
+ th.sorted::after{content:"▼";font-size:9px;margin-left:3px;opacity:.85}
+ th.sorted.asc::after{content:"▲"}
  th.l,td.l{text-align:left}
  tr:hover td{background:rgba(110,168,255,.06)}
  td{color:#cdd9f0}
@@ -293,6 +296,35 @@ const fmtCost=v=>v===null?'—':'$'+Number(v).toLocaleString('en-US',{maximumFra
 const fmtNum=(v,d=1)=>v===null?'—':Number(v).toFixed(d);
 let sortKey=4,sortAsc=false;
 const selVendor=new Set(), selCountry=new Set();
+var hasBridge=!!(window.chrome&&window.chrome.webview), canPersist=true;
+
+function markSorted(){
+ document.querySelectorAll('th[data-k]').forEach(function(th){
+  var on=+th.getAttribute('data-k')===sortKey;
+  th.classList.toggle('sorted',on);
+  th.classList.toggle('asc',on&&sortAsc);
+ });
+}
+function applyState(st){
+ if(!st||typeof st!=='object') return;
+ if(st.sortKey!==undefined&&st.sortKey!==null){
+  var k=+st.sortKey;
+  if(k>=0&&k<=9){ sortKey=k; sortAsc=!!st.sortAsc; }
+ }
+ if(Array.isArray(st.vendors)){ selVendor.clear(); st.vendors.forEach(function(v){ selVendor.add(String(v)); }); }
+ if(Array.isArray(st.countries)){ selCountry.clear(); st.countries.forEach(function(v){ selCountry.add(String(v)); }); }
+ markSorted();
+ if(DATA.length){ fillFilters(); renderTable(); }
+}
+function saveState(){
+ var st={sortKey:sortKey,sortAsc:sortAsc,vendors:Array.from(selVendor),countries:Array.from(selCountry)};
+ if(canPersist){ try{ window.localStorage.setItem('lb.state',JSON.stringify(st)); }catch(e){ canPersist=false; } }
+ if(hasBridge){ try{ window.chrome.webview.postMessage(JSON.stringify({type:"ui.state",state:st})); }catch(e){} }
+}
+function loadState(){
+ try{ var raw=window.localStorage.getItem('lb.state'); if(raw) applyState(JSON.parse(raw)); }
+ catch(e){ canPersist=false; }
+}
 const vendorPanel=document.getElementById('vendorPanel'), countryPanel=document.getElementById('countryPanel');
 const vendorBtn=document.querySelector('.mtoggle[data-for="vendor"]'), countryBtn=document.querySelector('.mtoggle[data-for="country"]');
 
@@ -351,7 +383,7 @@ function bindPanel(panel){
   if(!kind) return;
   const set=kind==='vendor'?selVendor:selCountry;
   if(el.checked) set.add(el.value); else set.delete(el.value);
-  refreshLabels(); renderTable();
+  refreshLabels(); renderTable(); saveState();
  });
  panel.addEventListener('click',function(e){
   const allBtn=e.target.closest('[data-all]');
@@ -366,10 +398,17 @@ function bindPanel(panel){
    set.clear();
    if(!allOn) items.forEach(function(v){ set.add(v); });
   }
-  fillFilters(); renderTable();
+  fillFilters(); renderTable(); saveState();
  });
 }
 bindPanel(vendorPanel); bindPanel(countryPanel);
+document.querySelectorAll('th[data-k]').forEach(function(th){
+ th.addEventListener('click',function(){
+  var k=+th.getAttribute('data-k');
+  if(k===sortKey) sortAsc=!sortAsc; else { sortKey=k; sortAsc=true; }
+  markSorted(); renderTable(); saveState();
+ });
+});
 function renderTable(){
  var q=document.getElementById('search').value.trim().toLowerCase();
  var rows=DATA.filter(function(d){
@@ -419,8 +458,9 @@ if(window.chrome&&window.chrome.webview){
   var m=e.data||{};
   if(m.type==='data'){ setData(m.data&&m.data.models); document.getElementById('upd').textContent='更新于 '+(m.fetchedAt||''); }
   else if(m.type==='error'){ document.getElementById('upd').textContent=m.message||'采集失败'; }
+  else if(m.type==='ui'){ applyState(m.state); }
  });
 }
-fillFilters(); renderTable();
+loadState(); markSorted(); fillFilters(); renderTable();
 
 </script></body></html>
