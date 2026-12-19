@@ -286,6 +286,7 @@ function fmtContext(tokens) {
 
 // 首帧占位：宿主（SetVirtualHostNameToFolderMapping + PostWebMessage）还没注入数据前，DATA 为空数组。
 var DATA=[];
+var ROW_ELS=[], SCORED_ALL=0, TBODY=null;
 
 const COLORS={Anthropic:"#cc785c",OpenAI:"#e6e9f0",Google:"#34a853",Meta:"#0089f4",MiniMax:"#eb3568",Kimi:"#047afe",Alibaba:"#ff7018","Z AI":"#1c7ff8",StepFun:"#00f5e7",Amazon:"#ff9900",SpaceXAI:"#736cd3",Tencent:"#5cb9ff",InclusionAI:"#4fb5ff",DeepSeek:"#2243e6",Baidu:"#2436d8","Thinking Machines":"#9aa4b8",Xiaomi:"#ff6900","Joy Future Academy":"#e1251b",Mistral:"#f32e02",Upstage:"#7c59f5","Sapiens AI":"#3a48b0","Multiverse Computing":"#f1493c",Nanbeige:"#0e7a72","China Mobile":"#00b8ea","Institute of Foundation Models":"#5a6ce0",Reflection:"#4bbf88",Apodex:"#0fd9d2",NVIDIA:"#76b900","Korea Telecom":"#7a8aa8","SK Telecom":"#e02b3a","LG AI Research":"#df3b8a",Cohere:"#d18ee2","Liquid AI":"#7b3aed",OpenBMB:"#3b62ec",Celeris:"#ff8a75"};
 const CTRY={Anthropic:"美国",OpenAI:"美国",Google:"美国",Meta:"美国",Amazon:"美国",SpaceXAI:"美国","Thinking Machines":"美国",Reflection:"美国",NVIDIA:"美国","Liquid AI":"美国",MiniMax:"中国",Kimi:"中国",Alibaba:"中国","Z AI":"中国",StepFun:"中国",Tencent:"中国",InclusionAI:"中国",DeepSeek:"中国",Baidu:"中国",Xiaomi:"中国","Joy Future Academy":"中国","China Mobile":"中国","Institute of Foundation Models":"中国",Nanbeige:"中国",OpenBMB:"中国",Upstage:"韩国","Korea Telecom":"韩国","SK Telecom":"韩国","LG AI Research":"韩国",Mistral:"法国","Multiverse Computing":"西班牙",Cohere:"加拿大"};
@@ -326,6 +327,7 @@ function loadState(){
  catch(e){ canPersist=false; }
 }
 const vendorPanel=document.getElementById('vendorPanel'), countryPanel=document.getElementById('countryPanel');
+TBODY=document.getElementById('tbody');
 const vendorBtn=document.querySelector('.mtoggle[data-for="vendor"]'), countryBtn=document.querySelector('.mtoggle[data-for="country"]');
 
 function labelOf(kind,set){
@@ -402,6 +404,11 @@ function bindPanel(panel){
  });
 }
 bindPanel(vendorPanel); bindPanel(countryPanel);
+var searchTimer=0;
+document.getElementById('search').addEventListener('input',function(){
+ clearTimeout(searchTimer);
+ searchTimer=setTimeout(renderTable,120);
+});
 document.querySelectorAll('th[data-k]').forEach(function(th){
  th.addEventListener('click',function(){
   var k=+th.getAttribute('data-k');
@@ -411,14 +418,17 @@ document.querySelectorAll('th[data-k]').forEach(function(th){
 });
 function renderTable(){
  var q=document.getElementById('search').value.trim().toLowerCase();
- var rows=DATA.filter(function(d){
-  var ok=!q||(d[1]+' '+d[3]+' '+(d[2]||'')).toLowerCase().indexOf(q)>=0;
-  if(selVendor.size&&!selVendor.has(d[3])) ok=false;
-  if(selCountry.size&&!selCountry.has(ctry(d))) ok=false;
-  return ok;
- });
- rows.sort(function(a,b){
-  var x=sortKey===9?ctry(a):a[sortKey], y=sortKey===9?ctry(b):b[sortKey];
+ var idx=[];
+ for(var i=0;i<DATA.length;i++){
+  var d=DATA[i];
+  if(selVendor.size&&!selVendor.has(d[3])) continue;
+  if(selCountry.size&&!selCountry.has(ctry(d))) continue;
+  if(q&&(d[1]+' '+d[3]+' '+(d[2]||'')).toLowerCase().indexOf(q)<0) continue;
+  idx.push(i);
+ }
+ idx.sort(function(a,b){
+  var da=DATA[a], db=DATA[b];
+  var x=sortKey===9?ctry(da):da[sortKey], y=sortKey===9?ctry(db):db[sortKey];
   var xn=(x===null||x===undefined), yn=(y===null||y===undefined);
   if(xn&&yn) return 0;
   if(xn) return 1;
@@ -426,22 +436,14 @@ function renderTable(){
   var r=typeof x==='number'?x-y:String(x).localeCompare(String(y),'zh');
   return r*(sortAsc?1:-1);
  });
- var scoredAll=DATA.filter(function(d){return d[4]!==null&&d[4]!==undefined;}).length;
- document.getElementById('tbody').innerHTML=rows.map(function(d){
-  var has=d[4]!==null&&d[4]!==undefined;
-  var rk=has?(rows.filter(function(o){return o[4]!==null&&o[4]!==undefined;}).indexOf(d)+1):'—';
-  var dep=d[10]?' <span class="mvar" style="color:#c08a3a">已停用</span>':'';
-  var ow=d[11]?' <span class="mvar" style="color:#27d3a2">开源</span>':'';
-  return '<tr>'+
-   '<td class="l rk">'+rk+'</td>'+
-   '<td class="l"><span class="mname">'+esc(d[1])+'</span>'+(d[2]?'<span class="mvar">'+esc(d[2])+'</span>':'')+dep+ow+'</td>'+
-   '<td class="l"><span class="chip" style="color:'+color(d[3])+'">'+esc(d[3])+'</span></td>'+
-   '<td class="l">'+FLAG[ctry(d)]+' '+ctry(d)+'</td>'+
-   '<td class="score">'+(has?Number(d[4]).toFixed(0):'—')+'</td>'+
-   '<td class="'+(d[5]===0?'zero':'')+'">'+fmtCost(d[5])+'</td>'+
-   '<td>'+fmtNum(d[6])+'</td><td>'+fmtNum(d[7],2)+'</td><td>'+d[8]+'</td></tr>';
- }).join('');
- document.getElementById('count').textContent='显示 '+rows.length+' / '+DATA.length+' 个模型（'+scoredAll+' 个有智能分）';
+ var frag=document.createDocumentFragment(), rank=0;
+ for(var j=0;j<idx.length;j++){
+  var row=DATA[idx[j]], el=ROW_ELS[idx[j]];
+  el.firstChild.textContent=(row[4]!==null&&row[4]!==undefined)?String(++rank):'—';
+  frag.appendChild(el);
+ }
+ TBODY.replaceChildren(frag);
+ document.getElementById('count').textContent='显示 '+idx.length+' / '+DATA.length+' 个模型（'+SCORED_ALL+' 个有智能分）';
 }
 function setData(models){
  if(!models||!models.length) return;
@@ -451,7 +453,25 @@ function setData(models){
    (d.time===null?null:d.time),
    (d.latency===null?null:d.latency),
    d.context,d.deprecated?1:0,d.openWeights?1:0];});
+ SCORED_ALL=0;
+ for(var i=0;i<DATA.length;i++){ if(DATA[i][4]!==null&&DATA[i][4]!==undefined) SCORED_ALL++; }
+ // 每个模型的展示单元格只生成一次；之后筛选/排序只移动现有 <tr> 节点，不重建 HTML
+ TBODY.innerHTML=DATA.map(rowHtml).join('');
+ ROW_ELS=Array.prototype.slice.call(TBODY.children);
  fillFilters(); renderTable();
+}
+function rowHtml(d){
+ var has=d[4]!==null&&d[4]!==undefined;
+ var dep=d[10]?' <span class="mvar" style="color:#c08a3a">已停用</span>':'';
+ var ow=d[11]?' <span class="mvar" style="color:#27d3a2">开源</span>':'';
+ return '<tr>'+
+  '<td class="l rk"></td>'+
+  '<td class="l"><span class="mname">'+esc(d[1])+'</span>'+(d[2]?'<span class="mvar">'+esc(d[2])+'</span>':'')+dep+ow+'</td>'+
+  '<td class="l"><span class="chip" style="color:'+color(d[3])+'">'+esc(d[3])+'</span></td>'+
+  '<td class="l">'+FLAG[ctry(d)]+' '+ctry(d)+'</td>'+
+  '<td class="score">'+(has?Number(d[4]).toFixed(0):'—')+'</td>'+
+  '<td class="'+(d[5]===0?'zero':'')+'">'+fmtCost(d[5])+'</td>'+
+  '<td>'+fmtNum(d[6])+'</td><td>'+fmtNum(d[7],2)+'</td><td>'+d[8]+'</td></tr>';
 }
 if(window.chrome&&window.chrome.webview){
  window.chrome.webview.addEventListener('message',function(e){
