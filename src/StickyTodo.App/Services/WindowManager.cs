@@ -99,6 +99,7 @@ public sealed class WindowManager
             Activate(existing);
             return existing;
         }
+        var openWatch = System.Diagnostics.Stopwatch.StartNew();
         Window window = board.Kind switch
         {
             BoardKind.Memo => new MemoBoardWindow(
@@ -120,6 +121,7 @@ public sealed class WindowManager
             BoardKind.Custom => CreateCustomBoardWindow(board),
             _ => new BoardWindow(new BoardViewModel(_todoService, board, _settings, _skinService), this),
         };
+        var buildMs = openWatch.ElapsedMilliseconds;
 
         _windows[board.Id] = window;
         window.Closed += (_, _) =>
@@ -140,6 +142,8 @@ public sealed class WindowManager
 
         window.Show();
         _activeBoardId = board.Id;
+        Serilog.Log.Information("[board] 打开 {Kind}「{Name}」构造 {Build} ms / 显示 {Show} ms",
+            board.Kind, board.Name, buildMs, openWatch.ElapsedMilliseconds - buildMs);
 
         if (!_sessionBoards.Contains(board.Id))
         {
@@ -309,10 +313,12 @@ public sealed class WindowManager
 
         _suspendSessionSave = true;
         var restored = 0;
+        var sessionWatch = System.Diagnostics.Stopwatch.StartNew();
 
         try
         {
             var boards = _todoService.GetBoards().ToDictionary(b => b.Id);
+            Serilog.Log.Information("[session] 读看板列表 {Ms} ms（{Count} 个）", sessionWatch.ElapsedMilliseconds, boards.Count);
 
             foreach (var id in ids)
             {
@@ -343,8 +349,8 @@ public sealed class WindowManager
             PersistSession();
         }
 
-        Serilog.Log.Information("[session] 上次开着 {Wanted} 个看板，实际恢复 {Restored} 个",
-            ids.Count, restored);
+        Serilog.Log.Information("[session] 上次开着 {Wanted} 个看板，实际恢复 {Restored} 个，用时 {Ms} ms",
+            ids.Count, restored, sessionWatch.ElapsedMilliseconds);
 
         return restored;
     }

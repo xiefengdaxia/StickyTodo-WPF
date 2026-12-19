@@ -102,11 +102,14 @@ public partial class CustomBoardWindow : Window
     {
         _viewModel.RefreshFromBoard();
 
+        var watch = System.Diagnostics.Stopwatch.StartNew();
         try
         {
             var environment = await Microsoft.Web.WebView2.Core.CoreWebView2Environment.CreateAsync(
                 userDataFolder: AppPaths.WebView2DataDirectory);
+            var envMs = watch.ElapsedMilliseconds;
             await Web.EnsureCoreWebView2Async(environment);
+            var ensureMs = watch.ElapsedMilliseconds - envMs;
 
             // 页面保存不了状态（opaque origin 下 localStorage 会被拒），改由宿主落盘
             Web.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
@@ -125,6 +128,8 @@ public partial class CustomBoardWindow : Window
 
             _viewModel.WebViewFailed = false;
             await NavigateCurrentHtmlAsync();
+            Serilog.Log.Information("[custom] WebView2 初始化：环境 {Env} ms / Ensure {Ensure} ms / 导航 {Nav} ms（共 {Total} ms）",
+                envMs, ensureMs, watch.ElapsedMilliseconds - envMs - ensureMs, watch.ElapsedMilliseconds);
         }
         catch (Exception ex)
         {

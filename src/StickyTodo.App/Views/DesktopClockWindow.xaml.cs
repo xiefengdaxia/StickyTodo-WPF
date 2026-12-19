@@ -233,10 +233,10 @@ public partial class DesktopClockWindow : Window
     /// <summary>拖动期间先摘掉投影：分层窗口（AllowsTransparency）带 Effect 时每次移动都要重绘阴影，很容易掉帧发飘。</summary>
     private void BeginFastDrag()
     {
-        if (NoteRoot.Effect is not null)
+        if (NoteShadow.Effect is not null)
         {
-            _parkedEffect = NoteRoot.Effect;
-            NoteRoot.Effect = null;
+            _parkedEffect = NoteShadow.Effect;
+            NoteShadow.Effect = null;
         }
 
         _pressScreen = PointToScreen(_lastPoint);
@@ -253,7 +253,7 @@ public partial class DesktopClockWindow : Window
     {
         if (_parkedEffect is not null)
         {
-            NoteRoot.Effect = _parkedEffect;
+            NoteShadow.Effect = _parkedEffect;
             _parkedEffect = null;
         }
     }

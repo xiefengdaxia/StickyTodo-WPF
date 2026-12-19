@@ -37,17 +37,25 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <Border x:Name="NoteRoot"
-                Grid.Column="1"
-                Margin="8"
-                CornerRadius="12"
-                Background="#F02F2A26"
-                BorderBrush="#59FFFFFF"
-                BorderThickness="1">
-            <Border.Effect>
-                <DropShadowEffect BlurRadius="16" ShadowDepth="3" Opacity="0.35" Color="#FF000000" Direction="270" />
-            </Border.Effect>
-
+        <!-- 时钟本体拆成两层：背层只画圆角底 + 边框 + 投影像素；前层只放每秒会变的时间文字。
+             投影是 16px 模糊，WPF 在内容重绘时会连效果一起重算——拆开后前层刷新不弄脏背层，
+             始终可见的桌面时钟能省掉每秒一次的模糊重算。 -->
+        <Grid Grid.Column="1" Margin="8">
+            <Border x:Name="NoteShadow"
+                    CornerRadius="12"
+                    Background="#F02F2A26"
+                    BorderBrush="#59FFFFFF"
+                    BorderThickness="1"
+                    IsHitTestVisible="False">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="16" ShadowDepth="3" Opacity="0.35" Color="#FF000000" Direction="270" />
+                </Border.Effect>
+            </Border>
+            <Border x:Name="NoteRoot"
+                    CornerRadius="12"
+                    Background="Transparent"
+                    BorderBrush="Transparent"
+                    BorderThickness="1">
             <StackPanel Margin="16,6,16,14"
                         MouseLeftButtonDown="TitleBar_MouseLeftButtonDown"
                         MouseMove="Root_MouseMove"
@@ -177,7 +185,8 @@
                     </Grid>
                 </Border>
             </StackPanel>
-        </Border>
+            </Border>
+        </Grid>
 
         <!-- ================= 左侧快捷入口：便签 / 番茄 / 性能 / AI 看板 + 看板管理 + 设置 =================
              绝对定位的浮层：Canvas 不把子元素的期望尺寸算进自己（Canvas 量出来的永远是 0），

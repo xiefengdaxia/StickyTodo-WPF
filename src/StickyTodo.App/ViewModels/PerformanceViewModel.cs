@@ -24,7 +24,8 @@ public sealed class CpuHistoryPoint : ObservableObject
 /// </summary>
 public sealed partial class PerformanceViewModel : ObservableObject
 {
-    private readonly HardwareMonitor _monitor = new();
+    private HardwareMonitor? _monitor;
+    private bool _stopped;
     private readonly DispatcherTimer _timer;
 
     /// <summary>CPU 折线的历史长度。</summary>
@@ -104,21 +105,24 @@ public sealed partial class PerformanceViewModel : ObservableObject
         _timer.Tick += async (_, _) => await RefreshAsync();
     }
 
-    /// <summary>计数器是否可用（不可用时各块显示占位）。</summary>
-    public bool IsAvailable => _monitor.IsAvailable;
+    /// <summary>计数器是否可用（后台初始化完成前为 false）。</summary>
+    public bool IsAvailable => _monitor?.IsAvailable ?? false;
 
     /// <summary>窗口打开时开始采样。</summary>
     public void Start()
     {
-        _ = RefreshAsync();
+        _stopped = false;
         _timer.Start();
+        _ = RefreshAsync();
     }
 
     /// <summary>窗口关闭时停采样并释放计数器。</summary>
     public void Stop()
     {
+        _stopped = true;
         _timer.Stop();
-        _monitor.Dispose();
+        _monitor?.Dispose();
+        _monitor = null;
     }
 
     /// <summary>
@@ -137,7 +141,7 @@ public sealed partial class PerformanceViewModel : ObservableObject
     /// </summary>
     private async Task RefreshAsync()
     {
-        if (_sampling)
+        if (_sampling || _stopped)
         {
             return;
         }
@@ -151,7 +155,27 @@ public sealed partial class PerformanceViewModel : ObservableObject
         _sampling = true;
         try
         {
-            var sample = await Task.Run(() => _monitor.Read()).ConfigureAwait(true);
+            // 性能计数器类别第一次初始化约 2.8 秒（PhysicalDisk / GPU Engine 全表扫描）：
+            // 必须放后台线程，否则打开性能看板窗口会卡住 UI 线程好几秒
+            var monitor = _monitor;
+            if (monitor is null)
+            {
+                monitor = await Task.Run(() => new HardwareMonitor()).ConfigureAwait(true);
+                if (_stopped)
+                {
+                    monitor.Dispose();
+                    return;
+                }
+
+                _monitor = monitor;
+            }
+
+            var sample = await Task.Run(() => monitor.Read()).ConfigureAwait(true);
+            if (_stopped)
+            {
+                return;
+            }
+
             Apply(sample);
         }
         catch (Exception)

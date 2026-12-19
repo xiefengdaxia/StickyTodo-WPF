@@ -171,6 +171,7 @@ public partial class App : System.Windows.Application
 
             var manager = _host.Services.GetRequiredService<ManagerWindow>();
             MainWindow = manager;
+            Log.Information("[startup] 管理面板已就绪 {Ms} ms", startupWatch.ElapsedMilliseconds);
 
             var launchedByAutoStart = e.Args.Contains("--autostart", StringComparer.OrdinalIgnoreCase);
 
