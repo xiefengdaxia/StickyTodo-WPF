@@ -74,6 +74,9 @@
 
       <!-- 标注层：画笔/直线/矩形/文字都画在这里（坐标是屏幕 DIP） -->
       <Canvas Name="AnnoLayer" IsHitTestVisible="False" />
+
+      <!-- 提取文字层：识别出的行/字框 + 拖选高亮（不进合成图） -->
+      <Canvas Name="OcrLayer" IsHitTestVisible="False" IsVisible="False" />
     </Canvas>
 
     <Border Name="Toolbar"
@@ -105,10 +108,19 @@
         <Rectangle Width="1" Height="18" Fill="#40FFFFFF" Margin="2,0" />
 
         <Button Name="PinButton" Classes="snip primary" Content="贴图" Click="Pin_Click" />
-        <Button Classes="snip" Content="提取文字" Click="Ocr_Click" />
+        <Button Name="OcrButton" Classes="snip" Content="提取文字" Click="Ocr_Click" ToolTip.Tip="识别选区里的文字，拖选后 Ctrl+C 复制（Ctrl+T）" />
         <Button Classes="snip" Content="长图" Click="LongShot_Click" />
         <Button Classes="snip" Content="取消" Click="Cancel_Click" />
       </StackPanel>
+    </Border>
+
+    <!-- 提取文字模式下的状态条：提示怎么选/复制，或显示「已复制 N 字」 -->
+    <Border Name="OcrBar"
+            Background="#E6202124" CornerRadius="6" Padding="8,4"
+            BorderBrush="#40FFFFFF" BorderThickness="1"
+            HorizontalAlignment="Center" VerticalAlignment="Top"
+            Margin="0,54,0,0" IsVisible="False" IsHitTestVisible="False">
+      <TextBlock Name="OcrStatus" Foreground="#E8FFFFFF" FontSize="12" />
     </Border>
 
     <!-- 文字工具输入框：点一下选区里出现，Enter 提交、Esc 取消 -->

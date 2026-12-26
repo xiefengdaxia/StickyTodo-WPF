@@ -8,11 +8,13 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
+using StickyTodo.Core.Ocr;
 using StickyTodo.Notes.Services;
 using Point = Avalonia.Point;
 using Rectangle = System.Drawing.Rectangle;
 using ShapeLine = Avalonia.Controls.Shapes.Line;
 using ShapeRect = Avalonia.Controls.Shapes.Rectangle;
+using ShapePath = Avalonia.Controls.Shapes.Path;
 
 namespace StickyTodo.Notes.Views;
 
@@ -211,6 +213,17 @@ public partial class SnipOverlayWindow : Window
     private ShapeRect? _rectPreview;
     private Point _textPoint;
 
+    // ---- 提取文字：在图上按原位置拖选文字 ----
+    private OcrTextSelector? _ocrSelector;
+    private bool _ocrSelecting;
+    private bool _ocrDragged;
+    private Point _ocrPressPoint;
+    private int _ocrPressHit = -1;
+    private ShapePath? _ocrHighlight;
+    private const double OcrDragThreshold = 3;
+    private static readonly Cursor IbeamCursor = new(StandardCursorType.Ibeam);
+    private static readonly Cursor CrossCursor = new(StandardCursorType.Cross);
+
     public SnipOverlayWindow(byte[] png)
     {
         InitializeComponent();
@@ -254,6 +267,33 @@ public partial class SnipOverlayWindow : Window
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
+        // 提取文字模式：Esc 退出选字（不关遮罩）、Ctrl+C 复制选中文字、Ctrl+A 全选
+        if (_ocrSelector is not null)
+        {
+            if (e.Key == Key.Escape)
+            {
+                ExitOcrMode();
+                e.Handled = true;
+                return;
+            }
+
+            if (e.Key == Key.C && e.KeyModifiers == KeyModifiers.Control)
+            {
+                CopyOcrSelection();
+                e.Handled = true;
+                return;
+            }
+
+            if (e.Key == Key.A && e.KeyModifiers == KeyModifiers.Control)
+            {
+                _ocrSelector.SelectAll();
+                RenderOcrHighlight();
+                UpdateOcrBar();
+                e.Handled = true;
+                return;
+            }
+        }
+
         if (e.Key == Key.Escape)
         {
             if (TextEditor.IsVisible)
@@ -325,6 +365,7 @@ public partial class SnipOverlayWindow : Window
             return;
         }
 
+        ExitOcrMode();
         _interaction = tag switch
         {
             "tl" => Interaction.ResizeTL,
@@ -358,6 +399,30 @@ public partial class SnipOverlayWindow : Window
         {
             CommitText();
             return;
+        }
+
+        // 提取文字模式：在选区内按下开始拖选文字；点选区外退出选字模式，按原逻辑重新框选
+        if (_ocrSelector is not null)
+        {
+            if (!_selection.Contains(point))
+            {
+                ExitOcrMode();
+            }
+            else
+            {
+                var local = new Point(point.X - _selection.X, point.Y - _selection.Y);
+                _ocrSelecting = true;
+                _ocrDragged = false;
+                _ocrPressPoint = point;
+                _ocrPressHit = _ocrSelector.HitTest((float)local.X, (float)local.Y);
+                _ocrSelector.Begin((float)local.X, (float)local.Y);
+                RenderOcrHighlight();
+                UpdateOcrBar();
+                e.Pointer.Capture(Root);
+                Cursor = IbeamCursor;
+                e.Handled = true;
+                return;
+            }
         }
 
         if (_tool != Tool.Select)
@@ -400,12 +465,41 @@ public partial class SnipOverlayWindow : Window
 
     private void Root_PointerMoved(object? sender, PointerEventArgs e)
     {
-        if (_interaction == Interaction.None && !_drawing)
+        var point = e.GetPosition(Root);
+
+        if (_ocrSelecting && _ocrSelector is not null)
         {
+            if (!_ocrDragged
+                && (Math.Abs(point.X - _ocrPressPoint.X) > OcrDragThreshold
+                    || Math.Abs(point.Y - _ocrPressPoint.Y) > OcrDragThreshold))
+            {
+                _ocrDragged = true;
+            }
+
+            var local = new Point(point.X - _selection.X, point.Y - _selection.Y);
+            _ocrSelector.MoveTo((float)local.X, (float)local.Y);
+            RenderOcrHighlight();
+            if (_ocrDragged)
+            {
+                UpdateOcrBar();
+            }
+
+            e.Handled = true;
             return;
         }
 
-        var point = e.GetPosition(Root);
+        if (_interaction == Interaction.None && !_drawing)
+        {
+            if (_ocrSelector is not null)
+            {
+                var local = new Point(point.X - _selection.X, point.Y - _selection.Y);
+                Cursor = _selection.Contains(point) && _ocrSelector.HitTest((float)local.X, (float)local.Y) >= 0
+                    ? IbeamCursor
+                    : CrossCursor;
+            }
+
+            return;
+        }
 
         if (_drawing)
         {
@@ -480,6 +574,22 @@ public partial class SnipOverlayWindow : Window
 
     private void Root_PointerReleased(object? sender, PointerReleasedEventArgs e)
     {
+        if (_ocrSelecting && _ocrSelector is not null)
+        {
+            _ocrSelecting = false;
+            e.Pointer.Capture(null);
+            // 没拖动 = 单击：选中点到的整行；拖了就保留拖选的字区间
+            if (!_ocrDragged)
+            {
+                _ocrSelector.SelectLineAt(_ocrPressHit);
+            }
+
+            RenderOcrHighlight();
+            UpdateOcrBar();
+            e.Handled = true;
+            return;
+        }
+
         if (_drawing)
         {
             FinishDrawing();
@@ -516,6 +626,7 @@ public partial class SnipOverlayWindow : Window
 
     private void SetTool(Tool tool)
     {
+        ExitOcrMode();
         _tool = tool;
         UpdateToolButtons();
         Cursor = new Cursor(_tool == Tool.Text ? StandardCursorType.Ibeam : StandardCursorType.Cross);
@@ -866,6 +977,10 @@ public partial class SnipOverlayWindow : Window
         Close();
     }
 
+    /// <summary>
+    /// 工具条「提取文字」：识别选区文字后留在遮罩上，按原位置把每行/每字标出来，
+    /// 可以像微信截图那样在图上拖选文字、Ctrl+C 复制；Esc 退出选字模式。
+    /// </summary>
     private async void Ocr_Click(object? sender, RoutedEventArgs e)
     {
         if (!HasSelection || _busy)
@@ -873,45 +988,243 @@ public partial class SnipOverlayWindow : Window
             return;
         }
 
+        var sx = _shot.PixelSize.Width / Math.Max(1.0, Bounds.Width);
+        var sy = _shot.PixelSize.Height / Math.Max(1.0, Bounds.Height);
         var crop = CropSelection(out _, withAnnotations: false);
         if (crop is null)
         {
             return;
         }
 
+        ExitOcrMode();
         _busy = true;
         HintText.Text = "正在识别文字…";
         HintBox.IsVisible = true;
 
         try
         {
-            var text = await OcrService.RecognizeAsync(crop);
-            if (string.IsNullOrWhiteSpace(text))
+            var document = await OcrService.RecognizeLayoutAsync(crop);
+            _busy = false;
+            if (document.Lines.Count == 0 || string.IsNullOrWhiteSpace(document.Text))
             {
                 HintText.Text = "选区内没认到文字，换一块区域再试";
-                _busy = false;
+                HintBox.IsVisible = true;
                 return;
             }
 
-            if (!TextClipboard.SetText(text))
-            {
-                HintText.Text = $"已识别 {text.Length} 字，但剪贴板被其它程序占用，稍后重试";
-                _busy = false;
-                return;
-            }
-
-            HintText.Text = $"已识别 {text.Length} 字，已复制到剪贴板";
-            await Task.Delay(700);
-
-            _result = null;
-            Close();
+            HintBox.IsVisible = false;
+            EnterOcrMode(document, sx, sy);
         }
         catch (Exception ex)
         {
             Log.Warn("[ocr] 提取文字失败：" + ex.Message);
             HintText.Text = "识别失败：" + ex.Message;
+            HintBox.IsVisible = true;
             _busy = false;
         }
+    }
+
+    // ---------------- 提取文字：在图上按原位置拖选文字 ----------------
+
+    /// <summary>回归用：当前是否处于「提取文字」选字模式。</summary>
+    public bool OcrModeForTest => _ocrSelector is not null;
+
+    /// <summary>回归用：加载一份 OCR 结果（坐标是选区图片像素）并进入选字模式。</summary>
+    public OcrTextSelector? LoadOcrForTest(OcrDocument document)
+    {
+        if (!HasSelection || document.Lines.Count == 0)
+        {
+            return null;
+        }
+
+        var sx = _shot.PixelSize.Width / Math.Max(1.0, Bounds.Width);
+        var sy = _shot.PixelSize.Height / Math.Max(1.0, Bounds.Height);
+        EnterOcrMode(document, sx, sy);
+        return _ocrSelector;
+    }
+
+    /// <summary>回归用：模拟在图上（根坐标 DIP）拖选一段，返回选中的文字。</summary>
+    public string SelectOcrForTest(Point from, Point to)
+    {
+        var selector = _ocrSelector;
+        if (selector is null)
+        {
+            return string.Empty;
+        }
+
+        var localFrom = new Point(from.X - _selection.X, from.Y - _selection.Y);
+        var localTo = new Point(to.X - _selection.X, to.Y - _selection.Y);
+        if (Math.Abs(from.X - to.X) <= OcrDragThreshold && Math.Abs(from.Y - to.Y) <= OcrDragThreshold)
+        {
+            // 没拖动 = 单击选整行，和鼠标松开时的行为一致
+            selector.SelectLineAt(selector.HitTest((float)localFrom.X, (float)localFrom.Y));
+        }
+        else
+        {
+            selector.Begin((float)localFrom.X, (float)localFrom.Y);
+            selector.MoveTo((float)localTo.X, (float)localTo.Y);
+        }
+
+        RenderOcrHighlight();
+        UpdateOcrBar();
+        return selector.SelectedText;
+    }
+
+    private void EnterOcrMode(OcrDocument document, double sx, double sy)
+    {
+        ExitOcrMode();
+
+        var dip = document.Scale((float)sx, (float)sy);
+        _ocrSelector = new OcrTextSelector(dip);
+        if (_ocrSelector.Count == 0)
+        {
+            ExitOcrMode();
+            return;
+        }
+
+        _ocrSelecting = false;
+        _ocrDragged = false;
+        _ocrPressHit = -1;
+        OcrLayer.Width = Root.Bounds.Width;
+        OcrLayer.Height = Root.Bounds.Height;
+        OcrLayer.IsVisible = true;
+        RenderOcrLayer();
+        Cursor = IbeamCursor;
+        UpdateOcrBar();
+    }
+
+    private void ExitOcrMode()
+    {
+        if (_ocrSelector is null)
+        {
+            return;
+        }
+
+        _ocrSelector = null;
+        _ocrSelecting = false;
+        _ocrDragged = false;
+        _ocrHighlight = null;
+        OcrLayer.Children.Clear();
+        OcrLayer.IsVisible = false;
+        OcrBar.IsVisible = false;
+        Cursor = _tool == Tool.Text ? IbeamCursor : CrossCursor;
+    }
+
+    private Point RootPoint(float x, float y) => new(_selection.X + x, _selection.Y + y);
+
+    private void RenderOcrLayer()
+    {
+        OcrLayer.Children.Clear();
+        _ocrHighlight = null;
+
+        var selector = _ocrSelector;
+        if (selector is null)
+        {
+            return;
+        }
+
+        var lineFill = new SolidColorBrush(Avalonia.Media.Color.FromArgb(0x10, 0x3F, 0xA9, 0xF5));
+        var lineStroke = new SolidColorBrush(Avalonia.Media.Color.FromArgb(0x88, 0x3F, 0xA9, 0xF5));
+        foreach (var line in selector.Document.Lines)
+        {
+            var points = new List<Point>
+            {
+                RootPoint(line.Box.X1, line.Box.Y1),
+                RootPoint(line.Box.X2, line.Box.Y2),
+                RootPoint(line.Box.X3, line.Box.Y3),
+                RootPoint(line.Box.X4, line.Box.Y4),
+            };
+            OcrLayer.Children.Add(new Polygon
+            {
+                Points = points,
+                Fill = lineFill,
+                Stroke = lineStroke,
+                StrokeThickness = 1,
+                IsHitTestVisible = false,
+            });
+        }
+
+        _ocrHighlight = new ShapePath
+        {
+            Fill = new SolidColorBrush(Avalonia.Media.Color.FromArgb(0x66, 0x3F, 0xA9, 0xF5)),
+            IsHitTestVisible = false,
+        };
+        OcrLayer.Children.Add(_ocrHighlight);
+        RenderOcrHighlight();
+    }
+
+    private void RenderOcrHighlight()
+    {
+        var path = _ocrHighlight;
+        var selector = _ocrSelector;
+        if (path is null)
+        {
+            return;
+        }
+
+        if (selector is null || !selector.HasSelection)
+        {
+            path.Data = null;
+            return;
+        }
+
+        var geometry = new StreamGeometry();
+        using (var ctx = geometry.Open())
+        {
+            for (var i = selector.Start; i <= selector.End; i++)
+            {
+                var b = selector[i].Box;
+                ctx.BeginFigure(RootPoint(b.X1, b.Y1), true);
+                ctx.LineTo(RootPoint(b.X2, b.Y2));
+                ctx.LineTo(RootPoint(b.X3, b.Y3));
+                ctx.LineTo(RootPoint(b.X4, b.Y4));
+                ctx.EndFigure(true);
+            }
+        }
+
+        path.Data = geometry;
+    }
+
+    private void UpdateOcrBar(string? message = null)
+    {
+        var selector = _ocrSelector;
+        if (selector is null)
+        {
+            return;
+        }
+
+        var text = message;
+        if (string.IsNullOrEmpty(text))
+        {
+            text = selector.HasSelection
+                ? $"已选 {selector.SelectedLength} 字 · Ctrl+C 复制 · 单击选整行 · Esc 退出"
+                : "拖选文字（可跨行）· 单击选整行 · Ctrl+C 复制全部 · Esc 退出";
+        }
+
+        OcrStatus.Text = text;
+        OcrBar.IsVisible = true;
+    }
+
+    private void CopyOcrSelection()
+    {
+        var selector = _ocrSelector;
+        if (selector is null)
+        {
+            return;
+        }
+
+        // 有选区就复制选中的；没选区时 Ctrl+C 复制全部（保留原来「一键全复制」的顺手）
+        var text = selector.HasSelection ? selector.SelectedText : selector.Document.Text.Trim();
+        if (string.IsNullOrEmpty(text))
+        {
+            UpdateOcrBar("没有可复制的文字");
+            return;
+        }
+
+        var copied = TextClipboard.SetText(text);
+        UpdateOcrBar(copied
+            ? $"已复制 {text.Length} 字 · 可继续拖选 · Esc 退出"
+            : "剪贴板被其它程序占用，按 Ctrl+C 重试");
     }
 
     /// <summary>按选区裁图；坐标用「PNG 像素 / 窗口 DIP」的实际比例换算，多屏缩放也准。</summary>

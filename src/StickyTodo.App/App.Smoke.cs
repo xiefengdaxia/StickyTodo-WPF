@@ -222,6 +222,13 @@ public partial class App : System.Windows.Application
             return true;
         }
 
+        // 截图「提取文字」图上选字回归
+        if (args.Contains("--ocr-demo", StringComparer.OrdinalIgnoreCase))
+        {
+            RunOcrDemo(ReadOptionValue(args, "--shot"));
+            return true;
+        }
+
         // 每个窗口自己的透明度回归
         if (args.Contains("--opacity-demo", StringComparer.OrdinalIgnoreCase))
         {

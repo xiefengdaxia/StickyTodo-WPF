@@ -87,6 +87,9 @@
             <!-- 画笔画线都落在这个画布上，坐标系是选区左上角 -->
             <Canvas x:Name="AnnoLayer" ClipToBounds="True" Background="Transparent" />
 
+            <!-- 提取文字层：每个识别出的字/行的框 + 拖选高亮（根坐标，不进合成图） -->
+            <Canvas x:Name="OcrLayer" IsHitTestVisible="False" Visibility="Collapsed" />
+
             <!-- 选区四角的缩放手柄（和微信截图一样：拖角改大小，按住选区中间平移） -->
             <Canvas x:Name="HandleLayer" Visibility="Collapsed">
                 <Border x:Name="HandleTL" Tag="tl" Width="10" Height="10" Background="White"
@@ -156,9 +159,17 @@
                 <Button Click="Cancel_Click" Content="取消" Style="{StaticResource SnipTool}" ToolTip="取消截图（Esc）" />
                 <Button Click="Pin_Click" Content="贴图" Style="{StaticResource SnipPrimary}" ToolTip="贴到桌面并复制（Enter / F3）" />
                 <Button Click="Copy_Click" Content="截图" Style="{StaticResource SnipTool}" ToolTip="截图到剪贴板（双击选区 / Ctrl+C），可直接粘到聊天框" />
-                <Button x:Name="OcrButton" Click="Ocr_Click" Content="提取文字" Style="{StaticResource SnipTool}" ToolTip="识别选区里的中英文并复制到剪贴板（Ctrl+T）" />
+                <Button x:Name="OcrButton" Click="Ocr_Click" Content="提取文字" Style="{StaticResource SnipTool}" ToolTip="识别选区里的文字，拖选后 Ctrl+C 复制（Ctrl+T）" />
                 <Button Click="LongShot_Click" Content="长图" Style="{StaticResource SnipTool}" ToolTip="滚动截长图：框好区域后点这里，慢慢往下滚，完成时自动拼成一张（Ctrl+L）" />
                 </StackPanel>
+            </Border>
+
+            <!-- 提取文字模式下的状态条：提示怎么选/复制，或显示「已复制 N 字」 -->
+            <Border x:Name="OcrBar"
+                    Background="#E6202124" CornerRadius="6" Padding="8,4"
+                    BorderBrush="#40FFFFFF" BorderThickness="1"
+                    Visibility="Collapsed" IsHitTestVisible="False">
+                <TextBlock x:Name="OcrStatus" Foreground="#E8FFFFFF" FontSize="11.5" />
             </Border>
         </Canvas>
 

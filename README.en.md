@@ -91,7 +91,7 @@ Four-quadrant view (the ▦ button at the bottom switches list ⇄ quadrants; dr
 ![Four quadrants](artifacts/board-quadrant.png)
 
 Screenshot and pin (F1 to capture, then pen / line / rectangle / text; a pin can stay on top, lock with click-through, and zoom with the wheel):
-- **Extract text**: click “提取文字” on the toolbar (or Ctrl+T); the built-in PP-OCRv6 Tiny (pure C#, Chinese + English) recognizes the selected region and puts the text on the clipboard.
+- **Extract text**: click “提取文字” on the toolbar (or Ctrl+T); the built-in PP-OCRv6 Tiny (pure C#, Chinese + English) recognizes every line and character in the selection and draws character boxes in place, just like WeChat screenshot. Drag over the text to select it (across lines allowed), click to select a whole line, `Ctrl+C` copies the selection (or everything when nothing is selected), `Ctrl+A` selects all, and `Esc` leaves text-selection mode to keep annotating or pinning.
 
 | Capture overlay (the selection stays bright, the toolbar floats below it) | Pinned image (drag anywhere, Esc closes) |
 |---|---|

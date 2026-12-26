@@ -2235,6 +2235,109 @@ public partial class App : System.Windows.Application
         }
     }
 
+    /// <summary>
+    /// --ocr-demo：截图「提取文字」在图上选字的端到端回归。
+    /// 用合成的白底文字图走真实 OCR（OcrService + 遮罩），检查：
+    ///   ① 识别完成后进入选字模式；
+    ///   ② 拖选得到对应位置的文字片段（不会选到别的行）；
+    ///   ③ 跨行拖选会带换行；
+    ///   ④ 单击选整行；Ctrl+C 复制得到同一段文本。
+    /// </summary>
+    private async void RunOcrDemo(string? shotDirectory)
+    {
+        AppPaths.EnsureCreated();
+        ConfigureLogging();
+
+        try
+        {
+            var fake = CreateOcrFakeScreenshot(900, 520);
+            if (shotDirectory is not null)
+            {
+                Directory.CreateDirectory(shotDirectory);
+                var sourceEncoder = new PngBitmapEncoder();
+                sourceEncoder.Frames.Add(BitmapFrame.Create(fake));
+                using var sourceStream = File.Create(Path.Combine(shotDirectory, "ocr-source.png"));
+                sourceEncoder.Save(sourceStream);
+            }
+
+            var overlay = new SnipOverlayWindow(fake);
+            overlay.UseExactSizeForTest(900, 520);
+            overlay.Show();
+            await Task.Delay(500);
+
+            overlay.SelectForTest(new Rect(20, 20, 860, 440));
+            await Task.Delay(150);
+
+            await overlay.RunOcrForTestAsync();
+            await Task.Delay(250);
+
+            var modeOn = overlay.OcrModeForTest;
+            var part = overlay.SelectOcrForTest(new Point(52, 56), new Point(280, 56));
+            var cross = overlay.SelectOcrForTest(new Point(300, 56), new Point(160, 108));
+            var line = overlay.SelectOcrForTest(new Point(120, 108), new Point(120, 108));
+
+            if (shotDirectory is not null)
+            {
+                var shot = new RenderTargetBitmap(900, 520, 96, 96, PixelFormats.Pbgra32);
+                shot.Render(overlay.RootForTest);
+                var overlayEncoder = new PngBitmapEncoder();
+                overlayEncoder.Frames.Add(BitmapFrame.Create(shot));
+                using var overlayStream = File.Create(Path.Combine(shotDirectory, "ocr-overlay.png"));
+                overlayEncoder.Save(overlayStream);
+            }
+
+            var copied = overlay.CopyOcrForTest();
+            overlay.Close();
+
+            var partOk = part.Length >= 2 && part.Contains("天气");
+            var crossOk = cross.Contains('\n');
+            var lineOk = line.Contains("Hello");
+            var copyOk = copied == line;
+            var ok = modeOn && partOk && crossOk && lineOk && copyOk;
+
+            Log.Information(
+                "[ocr] 模式={Mode} 局部选=\"{Part}\"({PartOk}) 跨行选=\"{Cross}\"({CrossOk}) 整行选=\"{Line}\"({LineOk}) 复制一致={CopyOk} 结果={Ok}",
+                modeOn, part, partOk, cross.Replace("\n", "\\n"), crossOk, line, lineOk, copyOk, ok);
+
+            Shutdown(ok ? 0 : 2);
+        }
+        catch (Exception ex)
+        {
+            Log.Fatal(ex, "[ocr] 失败");
+            Log.CloseAndFlush();
+            Shutdown(1);
+        }
+    }
+
+    /// <summary>造一张白底黑字的假屏幕：三行文字位置固定，方便检查 OCR 框和拖选取到的内容。</summary>
+    private static System.Windows.Media.Imaging.BitmapSource CreateOcrFakeScreenshot(int width, int height)
+    {
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, width, height));
+
+            var typeface = new Typeface(
+                new FontFamily("Microsoft YaHei"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+            var culture = System.Globalization.CultureInfo.GetCultureInfo("zh-CN");
+
+            void Draw(string text, double size, double x, double y, Brush brush)
+            {
+                var formatted = new FormattedText(text, culture, FlowDirection.LeftToRight, typeface, size, brush, 1.0);
+                dc.DrawText(formatted, new Point(x, y));
+            }
+
+            Draw("今天天气不错，适合出去走走。", 28, 40, 36, Brushes.Black);
+            Draw("Hello world, OCR test 2026.", 20, 40, 96, Brushes.DimGray);
+            Draw("第二行中文：便签、待办、看板管理", 20, 40, 140, Brushes.Black);
+        }
+
+        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        bitmap.Freeze();
+        return bitmap;
+    }
+
     /// <summary>造一张「假屏幕」：几块色带 + 网格，方便看出裁剪和标注的位置。</summary>
     private static System.Windows.Media.Imaging.BitmapSource CreateFakeScreenshot(int width, int height)
     {
