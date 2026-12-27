@@ -22,6 +22,7 @@ public partial class CustomBoardWindow : Window
     private readonly CustomBoardViewModel _viewModel;
     private readonly WindowGeometryMemory _geometry;
     private CollectorHost? _collector;
+    private bool _closed;
 
     /// <summary>上一次见到的勾选集合（判断要不要立刻补采）与上次自动采集时间（防抖）。</summary>
     private string? _lastSelJson;
@@ -63,6 +64,7 @@ public partial class CustomBoardWindow : Window
 
         Closed += (_, _) =>
         {
+            _closed = true;
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             DetachCollector();
         };
@@ -108,30 +110,55 @@ public partial class CustomBoardWindow : Window
 
     private async Task InitializeWebAsync()
     {
-        _viewModel.RefreshFromBoard();
-        var html = _viewModel.CurrentHtml ?? CustomBoardTemplate.BuildHtml(_viewModel.BoardName);
-        if (html.Length > CustomBoardTemplate.MaxHtmlBytes)
+        try
         {
-            Log.Warn("[custom] HTML 超过 " + CustomBoardTemplate.MaxHtmlBytes + " 字节，拒绝加载");
-            _viewModel.WebViewFailed = true;
-            _viewModel.FallbackText = "HTML 超过大小限制（1MB），未加载。";
-            return;
-        }
+            _viewModel.RefreshFromBoard();
+            var html = _viewModel.CurrentHtml ?? CustomBoardTemplate.BuildHtml(_viewModel.BoardName);
+            if (html.Length > CustomBoardTemplate.MaxHtmlBytes)
+            {
+                Log.Warn("[custom] HTML 超过 " + CustomBoardTemplate.MaxHtmlBytes + " 字节，拒绝加载");
+                _viewModel.WebViewFailed = true;
+                _viewModel.FallbackText = "HTML 超过大小限制（1MB），未加载。";
+                return;
+            }
 
-        Web.NavigateToString(html);
-        await Task.CompletedTask;
+            Web.NavigateToString(html);
+            await Task.CompletedTask;
+        }
+        catch (Exception ex)
+        {
+            // 窗口可能已经被关掉（WebView 释放中）；这里接住，别让 async 事件处理器把 UI 线程带崩
+            Log.Warn("[custom] 初始化网页失败：" + ex.Message);
+            _viewModel.WebViewFailed = true;
+        }
     }
 
     /// <summary>看板内容被 MCP 改过（WindowManager 转发，UI 线程）：HTML 变了就重新导航。</summary>
     public async void ReloadContent()
     {
-        var changed = _viewModel.RefreshFromBoard();
-        if (changed)
+        if (_closed)
         {
-            await InitializeWebAsync();
+            return;
         }
 
-        PushDataToWeb();
+        try
+        {
+            var changed = _viewModel.RefreshFromBoard();
+            if (changed)
+            {
+                await InitializeWebAsync();
+            }
+
+            if (!_closed)
+            {
+                PushDataToWeb();
+            }
+        }
+        catch (Exception ex)
+        {
+            // async void：异常不接住会直接崩 UI 线程
+            Log.Warn("[custom] 重新加载看板失败：" + ex.Message);
+        }
     }
 
     /// <summary>把当前快照发给页面：board 元信息 + 上一次的界面状态 + data/error 二选一。</summary>
@@ -315,7 +342,9 @@ public partial class CustomBoardWindow : Window
 
     private async void Refresh_Click(object? sender, RoutedEventArgs e)
     {
-        if (_collector is null)
+        // 采集期间窗口可能被关掉（DetachCollector 置空 _collector）；async void 的续体异常会崩 UI 线程
+        var collector = _collector;
+        if (collector is null)
         {
             _viewModel.StatusText = "这个看板没有采集器。";
             return;
@@ -324,13 +353,30 @@ public partial class CustomBoardWindow : Window
         RefreshButton.IsEnabled = false;
         try
         {
-            await _collector.RunNowAsync(_viewModel.BoardId);
-            _viewModel.SetSnapshot(_collector.GetSnapshot(_viewModel.BoardId));
+            await collector.RunNowAsync(_viewModel.BoardId);
+
+            if (_closed || _collector is null)
+            {
+                return;
+            }
+
+            _viewModel.SetSnapshot(collector.GetSnapshot(_viewModel.BoardId));
             PushDataToWeb();
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("[custom] 手动刷新失败：" + ex.Message);
+            if (!_closed)
+            {
+                _viewModel.StatusText = "刷新失败：" + ex.Message;
+            }
         }
         finally
         {
-            RefreshButton.IsEnabled = true;
+            if (!_closed)
+            {
+                RefreshButton.IsEnabled = true;
+            }
         }
     }
 

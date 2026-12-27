@@ -20,6 +20,7 @@ public partial class CustomBoardWindow : Window
     private readonly WindowGeometryMemory _geometry;
     private CollectorHost? _collector;
     private bool _webReady;
+    private bool _closed;
 
     /// <summary>上一次见到的勾选集合（判断要不要立刻补采）与上次自动采集时间（防抖）。</summary>
     private string? _lastSelJson;
@@ -52,6 +53,7 @@ public partial class CustomBoardWindow : Window
 
         Closed += (_, _) =>
         {
+            _closed = true;
             DetachCollector();
             _viewModel.StopIconWatch();
         };
@@ -70,7 +72,8 @@ public partial class CustomBoardWindow : Window
         _collector.DataChanged += OnCollectorDataChanged;
         Dispatcher.BeginInvoke(() =>
         {
-            _viewModel.SetSnapshot(_collector.GetSnapshot(_viewModel.BoardId));
+            // 窗口可能在这次派发前就关掉了：DetachCollector 会把 _collector 置空
+            _viewModel.SetSnapshot(_collector?.GetSnapshot(_viewModel.BoardId));
             PushDataToWeb();
         });
     }
@@ -161,19 +164,40 @@ public partial class CustomBoardWindow : Window
     /// <summary>看板内容被 MCP 改过（WindowManager 转发，UI 线程）：HTML 变了就重新导航。</summary>
     public async void ReloadContent()
     {
-        var changed = _viewModel.RefreshFromBoard();
-        if (!_webReady)
+        if (_closed)
         {
-            await InitializeWebAsync();
             return;
         }
 
-        if (changed)
+        try
         {
-            await NavigateCurrentHtmlAsync();
-        }
+            var changed = _viewModel.RefreshFromBoard();
+            if (!_webReady)
+            {
+                await InitializeWebAsync();
+                return;
+            }
 
-        PushDataToWeb();
+            if (_closed)
+            {
+                return;
+            }
+
+            if (changed)
+            {
+                await NavigateCurrentHtmlAsync();
+            }
+
+            if (!_closed)
+            {
+                PushDataToWeb();
+            }
+        }
+        catch (Exception ex)
+        {
+            // async void：异常不接住会直接崩 UI 线程（窗口可能已被关闭，WebView 也释放了）
+            Serilog.Log.Warning(ex, "[custom] 重新加载看板失败：{Board}", _viewModel.BoardId);
+        }
     }
 
     /// <summary>把当前快照发给页面：board 元信息 + 页面界面状态 + data/error 二选一。</summary>
@@ -498,7 +522,10 @@ public partial class CustomBoardWindow : Window
     /// <summary>标题栏 ↻：立刻重跑一次采集器（页面里自己的刷新不受影响）。</summary>
     private async void Refresh_Click(object sender, RoutedEventArgs e)
     {
-        if (_collector is null)
+        // 先抓一份本地引用：采集期间窗口可能被关掉，DetachCollector 会把 _collector 置空。
+        // async void 的续体异常会直接抛到 UI 线程把程序带崩，所以后面每一步都要重新确认。
+        var collector = _collector;
+        if (collector is null)
         {
             _viewModel.StatusText = "这个看板没有采集器。";
             return;
@@ -507,13 +534,31 @@ public partial class CustomBoardWindow : Window
         RefreshButton.IsEnabled = false;
         try
         {
-            await _collector.RunNowAsync(_viewModel.BoardId);
-            _viewModel.SetSnapshot(_collector.GetSnapshot(_viewModel.BoardId));
+            await collector.RunNowAsync(_viewModel.BoardId);
+
+            if (_closed || _collector is null)
+            {
+                return;
+            }
+
+            _viewModel.SetSnapshot(collector.GetSnapshot(_viewModel.BoardId));
             PushDataToWeb();
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Warning(ex, "[custom] 手动刷新失败：{Board}", _viewModel.BoardId);
+            if (!_closed)
+            {
+                _viewModel.StatusText = "刷新失败：" + ex.Message;
+            }
         }
         finally
         {
-            RefreshButton.IsEnabled = true;
+            // 窗口已关时控件虽然还活着，但没必要再改它；也避免后续异常路径
+            if (!_closed)
+            {
+                RefreshButton.IsEnabled = true;
+            }
         }
     }
 
